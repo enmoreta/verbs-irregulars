@@ -8,5 +8,15 @@
   { "Id": "a1000000-0000-0000-0000-000000000007", "Infinitive": "fight", "PastSimple": "fought", "PastParticiple": "fought", "Traduccio": "lluitar/barallar-se", "Examen": 1 },
   { "Id": "a1000000-0000-0000-0000-000000000008", "Infinitive": "find", "PastSimple": "found", "PastParticiple": "found", "Traduccio": "trobar", "Examen": 1 },
   { "Id": "a1000000-0000-0000-0000-000000000009", "Infinitive": "fly", "PastSimple": "flew", "PastParticiple": "flown", "Traduccio": "volar", "Examen": 1 },
-  { "Id": "a1000000-0000-0000-0000-000000000010", "Infinitive": "forget", "PastSimple": "forgot", "PastParticiple": "forgotten", "Traduccio": "oblidar", "Examen": 1 }
+  { "Id": "a1000000-0000-0000-0000-000000000010", "Infinitive": "forget", "PastSimple": "forgot", "PastParticiple": "forgotten", "Traduccio": "oblidar", "Examen": 1 },
+  { "Id": "a2000000-0000-0000-0000-000000000001", "Infinitive": "forgive", "PastSimple": "forgave", "PastParticiple": "forgiven", "Traduccio": "perdonar", "Examen": 2 },
+  { "Id": "a2000000-0000-0000-0000-000000000002", "Infinitive": "freeze", "PastSimple": "froze", "PastParticiple": "frozen", "Traduccio": "congelar/glaçar", "Examen": 2 },
+  { "Id": "a2000000-0000-0000-0000-000000000003", "Infinitive": "get", "PastSimple": "got", "PastParticiple": "got/gotten", "Traduccio": "aconseguir/obtenir", "Examen": 2 },
+  { "Id": "a2000000-0000-0000-0000-000000000004", "Infinitive": "give", "PastSimple": "gave", "PastParticiple": "given", "Traduccio": "donar", "Examen": 2 },
+  { "Id": "a2000000-0000-0000-0000-000000000005", "Infinitive": "go", "PastSimple": "went", "PastParticiple": "gone", "Traduccio": "anar", "Examen": 2 },
+  { "Id": "a2000000-0000-0000-0000-000000000006", "Infinitive": "grow", "PastSimple": "grew", "PastParticiple": "grown", "Traduccio": "créixer", "Examen": 2 },
+  { "Id": "a2000000-0000-0000-0000-000000000007", "Infinitive": "hang", "PastSimple": "hung", "PastParticiple": "hung", "Traduccio": "penjar", "Examen": 2 },
+  { "Id": "a2000000-0000-0000-0000-000000000008", "Infinitive": "have", "PastSimple": "had", "PastParticiple": "had", "Traduccio": "tenir/haver", "Examen": 2 },
+  { "Id": "a2000000-0000-0000-0000-000000000009", "Infinitive": "hear", "PastSimple": "heard", "PastParticiple": "heard", "Traduccio": "sentir/escoltar", "Examen": 2 },
+  { "Id": "a2000000-0000-0000-0000-000000000010", "Infinitive": "hide", "PastSimple": "hid", "PastParticiple": "hidden", "Traduccio": "amagar", "Examen": 2 }
 ]

@@ -1,6 +1,4 @@
 [
-  {
-    "Numero": 1,
-    "Descripcio": "Examen 1"
-  }
+  { "Numero": 1, "Descripcio": "Examen 1" },
+  { "Numero": 2, "Descripcio": "Examen 2" }
 ]
