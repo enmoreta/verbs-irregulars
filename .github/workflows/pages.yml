@@ -1,0 +1,45 @@
+# Publica l'app a GitHub Pages cada vegada que es puja a main.
+name: Publicar a GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Publicar
+        run: dotnet publish VerbsIrregulars.csproj -c Release -o sortida
+
+      # 404.html perquè les rutes (/joc, /verbs...) funcionin en recarregar
+      - name: Ajustar per a GitHub Pages
+        run: |
+          cp sortida/wwwroot/index.html sortida/wwwroot/404.html
+          touch sortida/wwwroot/.nojekyll
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: sortida/wwwroot
+
+      - id: deploy
+        uses: actions/deploy-pages@v4

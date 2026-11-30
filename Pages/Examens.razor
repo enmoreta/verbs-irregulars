@@ -1,0 +1,80 @@
+@page "/examens"
+@inject JsonStore Store
+
+<PageTitle>Exàmens</PageTitle>
+
+<h1>Exàmens</h1>
+
+<div class="row g-2 align-items-end mb-3" style="max-width:600px">
+    <div class="col-3">
+        <label class="form-label">Número</label>
+        <input type="number" class="form-control" @bind="nou.Numero" min="1" />
+    </div>
+    <div class="col">
+        <label class="form-label">Descripció</label>
+        <input class="form-control" @bind="nou.Descripcio" />
+    </div>
+    <div class="col-auto">
+        <button class="btn btn-primary" @onclick="Guardar">Validar</button>
+    </div>
+</div>
+
+@if (missatge is not null)
+{
+    <div class="alert alert-warning" style="max-width:600px">@missatge</div>
+}
+
+<table class="table table-sm" style="max-width:600px">
+    <thead><tr><th>Número</th><th>Descripció</th><th>Verbs</th><th></th></tr></thead>
+    <tbody>
+        @foreach (var e in examens)
+        {
+            <tr>
+                <td>@e.Numero</td>
+                <td>@e.Descripcio</td>
+                <td>@verbs.Count(v => v.Examen == e.Numero)</td>
+                <td class="text-end">
+                    <button class="btn btn-sm btn-outline-secondary" @onclick="() => Editar(e)">Editar</button>
+                    <button class="btn btn-sm btn-outline-danger" @onclick="() => Esborrar(e)">Esborrar</button>
+                </td>
+            </tr>
+        }
+    </tbody>
+</table>
+
+@code {
+    private List<Examen> examens = [];
+    private List<Verb> verbs = [];
+    private Examen nou = new();
+    private string? missatge;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Store.CarregarAsync();
+        Carregar();
+    }
+
+    private void Carregar()
+    {
+        examens = Store.GetExamens();
+        verbs = Store.GetVerbs();
+        nou = new Examen { Numero = examens.Count == 0 ? 1 : examens.Max(e => e.Numero) + 1 };
+    }
+
+    private async Task Guardar()
+    {
+        missatge = null;
+        if (nou.Numero <= 0) { missatge = "El número ha de ser més gran que 0."; return; }
+        if (string.IsNullOrWhiteSpace(nou.Descripcio)) nou.Descripcio = $"Examen {nou.Numero}";
+        await Store.GuardarExamenAsync(nou);
+        Carregar();
+    }
+
+    private void Editar(Examen e) => nou = new Examen { Numero = e.Numero, Descripcio = e.Descripcio };
+
+    private async Task Esborrar(Examen e)
+    {
+        missatge = await Store.EsborrarExamenAsync(e.Numero) ? null : $"L'examen {e.Numero} té verbs; esborra'ls o canvia'ls d'examen primer.";
+        Carregar();
+    }
+}

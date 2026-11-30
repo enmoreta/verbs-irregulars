@@ -1,0 +1,229 @@
+@page "/joc"
+@using System.Globalization
+@using System.Text
+@inject JsonStore Store
+
+<PageTitle>Joc</PageTitle>
+
+<h1>Joc</h1>
+
+@if (pendents is null)
+{
+    <div class="d-flex align-items-end gap-2" style="max-width:500px">
+        <div>
+            <label class="form-label">Tria l'examen</label>
+            <select class="form-select" @bind="examen">
+                @foreach (var e in examens)
+                {
+                    <option value="@e.Numero">@e.Numero - @e.Descripcio (@verbs.Count(v => v.Examen == e.Numero) verbs)</option>
+                }
+            </select>
+        </div>
+        <button class="btn btn-primary" @onclick="Començar" disabled="@(!verbs.Any(v => v.Examen == examen))">Començar</button>
+    </div>
+}
+else if (actual is null || finalitzat)
+{
+    var contestats = encerts + fallats.Count;
+    <div class="card mb-3" style="max-width:600px">
+        <div class="card-body">
+            <h4 class="card-title">Resultats de l'examen @examen</h4>
+            <div class="d-flex gap-3 my-3">
+                <div class="flex-fill text-center p-3 rounded bg-success-subtle">
+                    <div class="fs-1 fw-bold text-success">@encerts</div>Encerts
+                </div>
+                <div class="flex-fill text-center p-3 rounded bg-danger-subtle">
+                    <div class="fs-1 fw-bold text-danger">@fallats.Count</div>Errors
+                </div>
+            </div>
+            <p class="mb-0">
+                Has contestat @contestats de @total verbs
+                @if (contestats > 0)
+                {
+                    <span> · Nota: <b>@((encerts * 10.0 / contestats).ToString("0.#"))</b></span>
+                }
+            </p>
+        </div>
+    </div>
+    @if (fallats.Count > 0)
+    {
+        <p>Verbs fallats:</p>
+        <ul>
+            @foreach (var v in fallats)
+            {
+                <li>@v.Infinitive - @v.PastSimple - @v.PastParticiple (@v.Traduccio)</li>
+            }
+        </ul>
+        <button class="btn btn-warning me-2" @onclick="RepetirFallats">Repetir els fallats</button>
+    }
+    <button class="btn btn-primary me-2" @onclick="Començar">Tornar a jugar</button>
+    <button class="btn btn-secondary" @onclick="() => pendents = null">Canviar d'examen</button>
+}
+else
+{
+    <p class="text-muted">
+        Examen @examen · Verb @(total - pendents.Count) de @total ·
+        <span class="text-success fw-bold">Encerts: @encerts</span> ·
+        <span class="text-danger fw-bold">Errors: @fallats.Count</span>
+    </p>
+
+    <div class="card" style="max-width:900px" @onkeydown="Tecla">
+        <div class="card-body">
+            <div class="row g-3">
+                @for (var i = 0; i < 4; i++)
+                {
+                    var camp = i;
+                    <div class="col-md-3">
+                        <label class="form-label fw-bold">@Titols[camp]</label>
+                        @if (camp == mostrat)
+                        {
+                            <div class="form-control bg-light fw-bold">@Valor(actual, camp)</div>
+                        }
+                        else
+                        {
+                            <input class="form-control @Classe(camp)" @bind="respostes[camp]" @bind:event="oninput"
+                                   disabled="@validat" autocomplete="off" @ref="camps[camp]" />
+                            @if (validat && !correctes[camp])
+                            {
+                                <div class="text-success small mt-1">Correcte: <b>@Valor(actual, camp)</b></div>
+                            }
+                        }
+                    </div>
+                }
+            </div>
+
+            @if (validat)
+            {
+                <div class="alert @(TotCorrecte ? "alert-success" : "alert-danger") mt-3 mb-0">
+                    @(TotCorrecte ? "Molt bé! Tot correcte." : "Hi ha algun error. Mira les respostes correctes.")
+                </div>
+            }
+
+            <div class="mt-3">
+                @if (!validat)
+                {
+                    <button class="btn btn-primary" @onclick="Validar">Validar</button>
+                }
+                else
+                {
+                    <button class="btn btn-success" @onclick="Seguent" @ref="botoSeguent">Següent</button>
+                }
+                <button class="btn btn-outline-dark ms-2" @onclick="() => finalitzat = true">Finalitzar</button>
+            </div>
+        </div>
+    </div>
+    <div class="form-text">Prem Enter per validar i Enter un altre cop per passar al següent.</div>
+}
+
+@code {
+    private static readonly string[] Titols = ["Infinitive", "Past simple", "Past participle", "Traducció"];
+
+    private List<Examen> examens = [];
+    private List<Verb> verbs = [];
+    private int examen;
+
+    private Queue<Verb>? pendents;
+    private Verb? actual;
+    private int mostrat;
+    private string[] respostes = new string[4];
+    private bool[] correctes = new bool[4];
+    private bool validat;
+    private bool finalitzat;
+    private int encerts, total;
+    private List<Verb> fallats = [];
+
+    private ElementReference[] camps = new ElementReference[4];
+    private ElementReference botoSeguent;
+    private bool posarFocus;
+
+    private bool TotCorrecte => correctes.All(c => c);
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Store.CarregarAsync();
+        examens = Store.GetExamens();
+        verbs = Store.GetVerbs();
+        examen = examens.FirstOrDefault(e => verbs.Any(v => v.Examen == e.Numero))?.Numero ?? examens.FirstOrDefault()?.Numero ?? 0;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!posarFocus || actual is null) return;
+        posarFocus = false;
+        // Esperem que el navegador acabi amb l'Enter de validar; si no, el botó el rep i salta el verb.
+        if (validat) { await Task.Delay(150); await botoSeguent.FocusAsync(); }
+        else await camps[mostrat == 0 ? 1 : 0].FocusAsync();
+    }
+
+    private void Començar()
+    {
+        verbs = Store.GetVerbs();
+        Iniciar(verbs.Where(v => v.Examen == examen));
+    }
+
+    private void RepetirFallats() => Iniciar(fallats.ToList());
+
+    private void Iniciar(IEnumerable<Verb> llista)
+    {
+        pendents = new Queue<Verb>(llista.OrderBy(_ => Random.Shared.Next()));
+        total = pendents.Count;
+        encerts = 0;
+        fallats = [];
+        finalitzat = false;
+        Seguent();
+    }
+
+    private void Seguent()
+    {
+        actual = pendents!.Count > 0 ? pendents.Dequeue() : null;
+        mostrat = Random.Shared.Next(3); // una de les tres formes angleses
+        respostes = new string[4];
+        correctes = new bool[4];
+        validat = false;
+        posarFocus = true;
+    }
+
+    private void Validar()
+    {
+        if (actual is null || validat) return;
+        for (var i = 0; i < 4; i++)
+            correctes[i] = i == mostrat || EsCorrecte(respostes[i], Valor(actual, i));
+        validat = true;
+        if (TotCorrecte) encerts++; else fallats.Add(actual);
+        posarFocus = true;
+    }
+
+    private void Tecla(KeyboardEventArgs e)
+    {
+        // Amb validat, l'Enter ja el gestiona el botó Següent (que té el focus).
+        if (e.Key == "Enter" && !validat) Validar();
+    }
+
+    private string Classe(int camp) => !validat ? "" : correctes[camp] ? "is-valid" : "is-invalid";
+
+    private static string Valor(Verb v, int camp) => camp switch
+    {
+        0 => v.Infinitive,
+        1 => v.PastSimple,
+        2 => v.PastParticiple,
+        _ => v.Traduccio
+    };
+
+    // Accepta qualsevol de les alternatives separades per "/" o ",", sense majúscules ni accents.
+    private static bool EsCorrecte(string? resposta, string correcte)
+    {
+        var r = Normalitzar(resposta);
+        if (r == "") return false;
+        var alternatives = correcte.Split(['/', ','], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        return alternatives.Any(a => Normalitzar(a) == r) || Normalitzar(correcte) == r;
+    }
+
+    private static string Normalitzar(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return "";
+        var sb = new StringBuilder();
+        foreach (var c in text.Trim().ToLowerInvariant().Normalize(NormalizationForm.FormD))
+            if (CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark) sb.Append(c);
+        return string.Join(' ', sb.ToString().Split(' ', StringSplitOptions.RemoveEmptyEntries));
+    }
+}

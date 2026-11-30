@@ -1,0 +1,12 @@
+[
+  { "Id": "a1000000-0000-0000-0000-000000000001", "Infinitive": "drink", "PastSimple": "drank", "PastParticiple": "drunk", "Traduccio": "beure", "Examen": 1 },
+  { "Id": "a1000000-0000-0000-0000-000000000002", "Infinitive": "drive", "PastSimple": "drove", "PastParticiple": "driven", "Traduccio": "conduir", "Examen": 1 },
+  { "Id": "a1000000-0000-0000-0000-000000000003", "Infinitive": "eat", "PastSimple": "ate", "PastParticiple": "eaten", "Traduccio": "menjar", "Examen": 1 },
+  { "Id": "a1000000-0000-0000-0000-000000000004", "Infinitive": "fall", "PastSimple": "fell", "PastParticiple": "fallen", "Traduccio": "caure", "Examen": 1 },
+  { "Id": "a1000000-0000-0000-0000-000000000005", "Infinitive": "feed", "PastSimple": "fed", "PastParticiple": "fed", "Traduccio": "alimentar/donar menjar", "Examen": 1 },
+  { "Id": "a1000000-0000-0000-0000-000000000006", "Infinitive": "feel", "PastSimple": "felt", "PastParticiple": "felt", "Traduccio": "sentir", "Examen": 1 },
+  { "Id": "a1000000-0000-0000-0000-000000000007", "Infinitive": "fight", "PastSimple": "fought", "PastParticiple": "fought", "Traduccio": "lluitar/barallar-se", "Examen": 1 },
+  { "Id": "a1000000-0000-0000-0000-000000000008", "Infinitive": "find", "PastSimple": "found", "PastParticiple": "found", "Traduccio": "trobar", "Examen": 1 },
+  { "Id": "a1000000-0000-0000-0000-000000000009", "Infinitive": "fly", "PastSimple": "flew", "PastParticiple": "flown", "Traduccio": "volar", "Examen": 1 },
+  { "Id": "a1000000-0000-0000-0000-000000000010", "Infinitive": "forget", "PastSimple": "forgot", "PastParticiple": "forgotten", "Traduccio": "oblidar", "Examen": 1 }
+]

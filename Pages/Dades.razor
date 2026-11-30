@@ -1,0 +1,58 @@
+@page "/dades"
+@inject JsonStore Store
+@inject IJSRuntime JS
+
+<PageTitle>Còpia de dades</PageTitle>
+
+<h1>Còpia de dades</h1>
+
+<p style="max-width:600px">
+    Els verbs i exàmens es guarden en aquest navegador. Per passar-los a un altre aparell,
+    exporta'ls aquí i importa el fitxer a l'altre.
+</p>
+
+<div class="card mb-3" style="max-width:600px">
+    <div class="card-body">
+        <h5 class="card-title">Exportar</h5>
+        <p>Descarrega un fitxer amb tots els exàmens i verbs.</p>
+        <button class="btn btn-primary" @onclick="Exportar">Exportar</button>
+    </div>
+</div>
+
+<div class="card" style="max-width:600px">
+    <div class="card-body">
+        <h5 class="card-title">Importar</h5>
+        <p class="text-danger">Atenció: substitueix tots els exàmens i verbs d'aquest aparell pels del fitxer.</p>
+        <InputFile OnChange="Importar" accept=".json" class="form-control" />
+        @if (missatge is not null)
+        {
+            <div class="alert @(ok ? "alert-success" : "alert-danger") mt-3 mb-0">@missatge</div>
+        }
+    </div>
+</div>
+
+@code {
+    private string? missatge;
+    private bool ok;
+
+    protected override Task OnInitializedAsync() => Store.CarregarAsync();
+
+    private async Task Exportar() =>
+        await JS.InvokeVoidAsync("descarregarFitxer", $"verbs-{DateTime.Now:yyyyMMdd}.json", Store.Exportar());
+
+    private async Task Importar(InputFileChangeEventArgs e)
+    {
+        try
+        {
+            using var lector = new StreamReader(e.File.OpenReadStream(5_000_000));
+            await Store.ImportarAsync(await lector.ReadToEndAsync());
+            ok = true;
+            missatge = $"Importat: {Store.GetExamens().Count} exàmens i {Store.GetVerbs().Count} verbs.";
+        }
+        catch (Exception ex)
+        {
+            ok = false;
+            missatge = $"No s'ha pogut importar el fitxer: {ex.Message}";
+        }
+    }
+}
