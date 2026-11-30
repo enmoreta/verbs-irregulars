@@ -1,13 +1,49 @@
 @page "/"
+@inject JsonStore Store
 
-<PageTitle>Verbs irregulars</PageTitle>
+<PageTitle>Estudiar</PageTitle>
 
-<h1>Verbs irregulars anglesos</h1>
+<h1>Què vols estudiar?</h1>
 
-<div class="list-group" style="max-width:500px">
-    <a class="list-group-item list-group-item-action" href="joc"><b>Jugar</b> — tria un examen i practica els verbs</a>
-    <a class="list-group-item list-group-item-action" href="llistat"><b>Llistat</b> — tots els verbs per imprimir o desar en PDF</a>
-    <a class="list-group-item list-group-item-action" href="verbs"><b>Verbs</b> — entrar i modificar verbs</a>
-    <a class="list-group-item list-group-item-action" href="examens"><b>Exàmens</b> — crear els exàmens</a>
-    <a class="list-group-item list-group-item-action" href="dades"><b>Còpia de dades</b> — exportar i importar verbs</a>
+@if (carregat && materies.Count == 0)
+{
+    <p>Encara no hi ha cap matèria. Crea-la a <a href="materies">Matèries</a>.</p>
+}
+
+<div class="row g-3" style="max-width:900px">
+    @foreach (var m in materies)
+    {
+        var activitats = Store.GetActivitats(m.Id);
+        <div class="col-md-6">
+            <div class="card h-100">
+                <div class="card-header fw-bold fs-5">@m.Nom</div>
+                <div class="list-group list-group-flush">
+                    @foreach (var a in activitats)
+                    {
+                        <div class="list-group-item d-flex align-items-center gap-2">
+                            <span class="flex-fill">@a.Nom</span>
+                            <a class="btn btn-sm btn-primary" href="activitat/@a.Id/joc">Jugar</a>
+                            <a class="btn btn-sm btn-outline-secondary" href="activitat/@a.Id/llistat">Llistat</a>
+                        </div>
+                    }
+                    @if (activitats.Count == 0)
+                    {
+                        <div class="list-group-item text-muted">Sense activitats</div>
+                    }
+                </div>
+            </div>
+        </div>
+    }
 </div>
+
+@code {
+    private List<Materia> materies = [];
+    private bool carregat;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Store.CarregarAsync();
+        materies = Store.GetMateries();
+        carregat = true;
+    }
+}

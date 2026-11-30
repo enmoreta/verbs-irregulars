@@ -1,6 +1,6 @@
 [
-  { "Numero": 1, "Descripcio": "Examen 1" },
-  { "Numero": 2, "Descripcio": "Examen 2" },
-  { "Numero": 3, "Descripcio": "Examen 3" },
-  { "Numero": 4, "Descripcio": "Examen 4" }
+  {"ActivitatId": "verbs-irregulars", "Numero": 1, "Descripcio": "Examen 1"},
+  {"ActivitatId": "verbs-irregulars", "Numero": 2, "Descripcio": "Examen 2"},
+  {"ActivitatId": "verbs-irregulars", "Numero": 3, "Descripcio": "Examen 3"},
+  {"ActivitatId": "verbs-irregulars", "Numero": 4, "Descripcio": "Examen 4"}
 ]

@@ -1,0 +1,121 @@
+@page "/activitat-editar/{MateriaId}"
+@page "/activitat-editar/{MateriaId}/{Id}"
+@inject JsonStore Store
+@inject NavigationManager Nav
+
+<PageTitle>Configurar activitat</PageTitle>
+
+<h1>@(Id is null ? "Nova activitat" : "Configurar activitat")</h1>
+
+<Protegit>
+    <div style="max-width:700px">
+        <div class="row g-2 mb-3">
+            <div class="col-md">
+                <label class="form-label">Nom</label>
+                <input class="form-control" @bind="nom" placeholder="Ex: Vocabulari" />
+            </div>
+            <div class="col-md">
+                <label class="form-label">Matèria</label>
+                <select class="form-select" @bind="materia">
+                    @foreach (var m in Store.GetMateries())
+                    {
+                        <option value="@m.Id">@m.Nom</option>
+                    }
+                </select>
+            </div>
+        </div>
+
+        <h5>Columnes</h5>
+        <p class="text-muted small mb-2">
+            Al joc s'ensenya una de les columnes marcades com a «pista» i s'han d'omplir les altres.
+        </p>
+        <table class="table table-sm align-middle">
+            <thead><tr><th>Nom de la columna</th><th class="text-center">Pista</th><th></th></tr></thead>
+            <tbody>
+                @foreach (var c in columnes)
+                {
+                    <tr>
+                        <td><input class="form-control form-control-sm" @bind="c.Nom" /></td>
+                        <td class="text-center"><input type="checkbox" class="form-check-input" @bind="c.Pista" /></td>
+                        <td class="text-end">
+                            <button class="btn btn-sm btn-outline-danger" @onclick="() => columnes.Remove(c)">Treure</button>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+        <button class="btn btn-sm btn-outline-success mb-3" @onclick="() => columnes.Add(new FilaColumna())">+ Afegir columna</button>
+
+        @if (columnes.Count(c => c.Original is not null) < original)
+        {
+            <div class="alert alert-warning">Les columnes que treguis s'esborraran també de totes les fitxes d'aquesta activitat.</div>
+        }
+        @if (error is not null)
+        {
+            <div class="alert alert-danger">@error</div>
+        }
+
+        <div>
+            <button class="btn btn-primary" @onclick="Guardar">Validar</button>
+            <a class="btn btn-secondary ms-2" href="materies">Cancel·lar</a>
+        </div>
+    </div>
+</Protegit>
+
+@code {
+    [Parameter] public string MateriaId { get; set; } = "";
+    [Parameter] public string? Id { get; set; }
+
+    private string? nom;
+    private string materia = "";
+    private List<FilaColumna> columnes = [];
+    private int original;
+    private string? error;
+
+    private class FilaColumna
+    {
+        public string Nom { get; set; } = "";
+        public bool Pista { get; set; } = true;
+        public int? Original { get; set; } // posició a les fitxes existents; null si és nova
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await Store.CarregarAsync();
+        materia = MateriaId;
+        var act = Id is null ? null : Store.GetActivitat(Id);
+        if (act is null)
+        {
+            nom = null;
+            columnes = [new FilaColumna(), new FilaColumna()];
+            original = 0;
+            return;
+        }
+        nom = act.Nom;
+        materia = act.MateriaId;
+        columnes = act.Columnes.Select((c, i) => new FilaColumna { Nom = c.Nom, Pista = c.Pista, Original = i }).ToList();
+        original = columnes.Count;
+    }
+
+    private async Task Guardar()
+    {
+        error = null;
+        if (string.IsNullOrWhiteSpace(nom)) { error = "Posa un nom a l'activitat."; return; }
+        if (columnes.Count < 2) { error = "Calen com a mínim dues columnes."; return; }
+        if (columnes.Any(c => string.IsNullOrWhiteSpace(c.Nom))) { error = "Totes les columnes necessiten nom."; return; }
+        if (!columnes.Any(c => c.Pista)) { error = "Marca com a mínim una columna com a pista."; return; }
+
+        // Les fitxes guarden els valors per posició: les columnes noves sempre van al final.
+        var esborrades = Enumerable.Range(0, original).Except(columnes.Where(c => c.Original is not null).Select(c => c.Original!.Value));
+
+        var activitat = new Activitat
+        {
+            Id = Id ?? Guid.NewGuid().ToString("N"),
+            MateriaId = materia,
+            Nom = nom.Trim(),
+            Columnes = columnes.Select(c => new Columna { Nom = c.Nom.Trim(), Pista = c.Pista }).ToList()
+        };
+        await Store.GuardarActivitatAsync(activitat, esborrades);
+        Nav.NavigateTo(Id is null ? $"activitat/{activitat.Id}/examens" : "materies");
+    }
+}

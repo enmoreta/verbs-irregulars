@@ -1,13 +1,20 @@
-@page "/joc"
+@page "/activitat/{Id}/joc"
 @using System.Globalization
 @using System.Text
 @inject JsonStore Store
 
-<PageTitle>Joc</PageTitle>
+<PageTitle>Jugar</PageTitle>
 
-<h1>Joc</h1>
+<ActivitatCap Activitat="activitat" Actiu="joc" />
 
-@if (pendents is null)
+@if (!carregat)
+{
+}
+else if (activitat is null)
+{
+    <p>No existeix aquesta activitat. <a href="">Tornar a l'inici</a></p>
+}
+else if (pendents is null)
 {
     <div class="d-flex align-items-end gap-2" style="max-width:500px">
         <div>
@@ -15,11 +22,11 @@
             <select class="form-select" @bind="examen">
                 @foreach (var e in examens)
                 {
-                    <option value="@e.Numero">@e.Numero - @e.Descripcio (@verbs.Count(v => v.Examen == e.Numero) verbs)</option>
+                    <option value="@e.Numero">@e.Numero - @e.Descripcio (@fitxes.Count(f => f.Examen == e.Numero))</option>
                 }
             </select>
         </div>
-        <button class="btn btn-primary" @onclick="Començar" disabled="@(!verbs.Any(v => v.Examen == examen))">Començar</button>
+        <button class="btn btn-primary" @onclick="Començar" disabled="@(!fitxes.Any(f => f.Examen == examen))">Començar</button>
     </div>
 }
 else if (actual is null || finalitzat)
@@ -37,7 +44,7 @@ else if (actual is null || finalitzat)
                 </div>
             </div>
             <p class="mb-0">
-                Has contestat @contestats de @total verbs
+                Has contestat @contestats de @total
                 @if (contestats > 0)
                 {
                     <span> · Nota: <b>@((encerts * 10.0 / contestats).ToString("0.#"))</b></span>
@@ -47,11 +54,11 @@ else if (actual is null || finalitzat)
     </div>
     @if (fallats.Count > 0)
     {
-        <p>Verbs fallats:</p>
+        <p>Fallats:</p>
         <ul>
-            @foreach (var v in fallats)
+            @foreach (var f in fallats)
             {
-                <li>@v.Infinitive - @v.PastSimple - @v.PastParticiple (@v.Traduccio)</li>
+                <li>@string.Join(" - ", f.Valors)</li>
             }
         </ul>
         <button class="btn btn-warning me-2" @onclick="RepetirFallats">Repetir els fallats</button>
@@ -62,22 +69,22 @@ else if (actual is null || finalitzat)
 else
 {
     <p class="text-muted">
-        Examen @examen · Verb @(total - pendents.Count) de @total ·
+        Examen @examen · @(total - pendents.Count) de @total ·
         <span class="text-success fw-bold">Encerts: @encerts</span> ·
         <span class="text-danger fw-bold">Errors: @fallats.Count</span>
     </p>
 
-    <div class="card" style="max-width:900px" @onkeydown="Tecla">
+    <div class="card" style="max-width:1000px" @onkeydown="Tecla">
         <div class="card-body">
             <div class="row g-3">
-                @for (var i = 0; i < 4; i++)
+                @for (var i = 0; i < columnes.Count; i++)
                 {
                     var camp = i;
-                    <div class="col-md-3">
-                        <label class="form-label fw-bold">@Titols[camp]</label>
+                    <div class="col-md">
+                        <label class="form-label fw-bold">@columnes[camp].Nom</label>
                         @if (camp == mostrat)
                         {
-                            <div class="form-control bg-light fw-bold">@Valor(actual, camp)</div>
+                            <div class="form-control bg-light fw-bold">@actual.Valor(camp)</div>
                         }
                         else
                         {
@@ -85,7 +92,7 @@ else
                                    disabled="@validat" autocomplete="off" @ref="camps[camp]" />
                             @if (validat && !correctes[camp])
                             {
-                                <div class="text-success small mt-1">Correcte: <b>@Valor(actual, camp)</b></div>
+                                <div class="text-success small mt-1">Correcte: <b>@actual.Valor(camp)</b></div>
                             }
                         }
                     </div>
@@ -116,56 +123,64 @@ else
 }
 
 @code {
-    private static readonly string[] Titols = ["Infinitive", "Past simple", "Past participle", "Traducció"];
+    [Parameter] public string Id { get; set; } = "";
 
+    private Activitat? activitat;
+    private List<Columna> columnes = [];
     private List<Examen> examens = [];
-    private List<Verb> verbs = [];
+    private List<Fitxa> fitxes = [];
     private int examen;
+    private bool carregat;
 
-    private Queue<Verb>? pendents;
-    private Verb? actual;
+    private Queue<Fitxa>? pendents;
+    private Fitxa? actual;
     private int mostrat;
-    private string[] respostes = new string[4];
-    private bool[] correctes = new bool[4];
+    private string[] respostes = [];
+    private bool[] correctes = [];
     private bool validat;
     private bool finalitzat;
     private int encerts, total;
-    private List<Verb> fallats = [];
+    private List<Fitxa> fallats = [];
 
-    private ElementReference[] camps = new ElementReference[4];
+    private ElementReference[] camps = [];
     private ElementReference botoSeguent;
     private bool posarFocus;
 
     private bool TotCorrecte => correctes.All(c => c);
 
-    protected override async Task OnInitializedAsync()
+    protected override async Task OnParametersSetAsync()
     {
         await Store.CarregarAsync();
-        examens = Store.GetExamens();
-        verbs = Store.GetVerbs();
-        examen = examens.FirstOrDefault(e => verbs.Any(v => v.Examen == e.Numero))?.Numero ?? examens.FirstOrDefault()?.Numero ?? 0;
+        activitat = Store.GetActivitat(Id);
+        columnes = activitat?.Columnes ?? [];
+        examens = Store.GetExamens(Id);
+        fitxes = Store.GetFitxes(Id);
+        examen = examens.FirstOrDefault(e => fitxes.Any(f => f.Examen == e.Numero))?.Numero ?? examens.FirstOrDefault()?.Numero ?? 0;
+        camps = new ElementReference[columnes.Count];
+        pendents = null;
+        carregat = true;
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (!posarFocus || actual is null) return;
         posarFocus = false;
-        // Esperem que el navegador acabi amb l'Enter de validar; si no, el botó el rep i salta el verb.
+        // Esperem que el navegador acabi amb l'Enter de validar; si no, el botó el rep i salta la fitxa.
         if (validat) { await Task.Delay(150); await botoSeguent.FocusAsync(); }
-        else await camps[mostrat == 0 ? 1 : 0].FocusAsync();
+        else await camps[Enumerable.Range(0, columnes.Count).First(i => i != mostrat)].FocusAsync();
     }
 
     private void Començar()
     {
-        verbs = Store.GetVerbs();
-        Iniciar(verbs.Where(v => v.Examen == examen));
+        fitxes = Store.GetFitxes(Id);
+        Iniciar(fitxes.Where(f => f.Examen == examen));
     }
 
     private void RepetirFallats() => Iniciar(fallats.ToList());
 
-    private void Iniciar(IEnumerable<Verb> llista)
+    private void Iniciar(IEnumerable<Fitxa> llista)
     {
-        pendents = new Queue<Verb>(llista.OrderBy(_ => Random.Shared.Next()));
+        pendents = new Queue<Fitxa>(llista.OrderBy(_ => Random.Shared.Next()));
         total = pendents.Count;
         encerts = 0;
         fallats = [];
@@ -176,11 +191,15 @@ else
     private void Seguent()
     {
         actual = pendents!.Count > 0 ? pendents.Dequeue() : null;
-        // Una de les tres formes angleses, mai una que no existeixi ("-").
-        var possibles = actual is null ? [0] : new[] { 0, 1, 2 }.Where(i => !SenseForma(Valor(actual, i))).ToArray();
-        mostrat = possibles[Random.Shared.Next(possibles.Length)];
-        respostes = new string[4];
-        correctes = new bool[4];
+        if (actual is not null)
+        {
+            // Pista: una columna marcada com a pista i amb valor; si no n'hi ha cap, la primera.
+            var possibles = Enumerable.Range(0, columnes.Count)
+                .Where(i => columnes[i].Pista && !SenseForma(actual.Valor(i))).ToArray();
+            mostrat = possibles.Length > 0 ? possibles[Random.Shared.Next(possibles.Length)] : 0;
+        }
+        respostes = new string[columnes.Count];
+        correctes = new bool[columnes.Count];
         validat = false;
         posarFocus = true;
     }
@@ -188,8 +207,8 @@ else
     private void Validar()
     {
         if (actual is null || validat) return;
-        for (var i = 0; i < 4; i++)
-            correctes[i] = i == mostrat || EsCorrecte(respostes[i], Valor(actual, i));
+        for (var i = 0; i < columnes.Count; i++)
+            correctes[i] = i == mostrat || EsCorrecte(respostes[i], actual.Valor(i));
         validat = true;
         if (TotCorrecte) encerts++; else fallats.Add(actual);
         posarFocus = true;
@@ -202,14 +221,6 @@ else
     }
 
     private string Classe(int camp) => !validat ? "" : correctes[camp] ? "is-valid" : "is-invalid";
-
-    private static string Valor(Verb v, int camp) => camp switch
-    {
-        0 => v.Infinitive,
-        1 => v.PastSimple,
-        2 => v.PastParticiple,
-        _ => v.Traduccio
-    };
 
     private static readonly string[] Connectors = ["o", "or", "i", "and", "y"];
 

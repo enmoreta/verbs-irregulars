@@ -9,14 +9,14 @@
 <Protegit>
 
 <p style="max-width:600px">
-    Els verbs i exàmens es guarden en aquest navegador. Per passar-los a un altre aparell,
-    exporta'ls aquí i importa el fitxer a l'altre.
+    Les matèries, activitats, exàmens i fitxes es guarden en aquest navegador. Per passar-les a un altre aparell,
+    exporta-les aquí i importa el fitxer a l'altre.
 </p>
 
 <div class="card mb-3" style="max-width:600px">
     <div class="card-body">
         <h5 class="card-title">Exportar</h5>
-        <p>Descarrega un fitxer amb tots els exàmens i verbs.</p>
+        <p>Descarrega un fitxer amb totes les dades.</p>
         <button class="btn btn-primary" @onclick="Exportar">Exportar</button>
     </div>
 </div>
@@ -24,7 +24,7 @@
 <div class="card" style="max-width:600px">
     <div class="card-body">
         <h5 class="card-title">Importar</h5>
-        <p class="text-danger">Atenció: substitueix tots els exàmens i verbs d'aquest aparell pels del fitxer.</p>
+        <p class="text-danger">Atenció: substitueix totes les dades d'aquest aparell per les del fitxer.</p>
         <InputFile OnChange="Importar" accept=".json" class="form-control" />
         @if (missatge is not null)
         {
@@ -41,7 +41,7 @@
     protected override Task OnInitializedAsync() => Store.CarregarAsync();
 
     private async Task Exportar() =>
-        await JS.InvokeVoidAsync("descarregarFitxer", $"verbs-{DateTime.Now:yyyyMMdd}.json", Store.Exportar());
+        await JS.InvokeVoidAsync("descarregarFitxer", $"estudiar-{DateTime.Now:yyyyMMdd}.json", Store.Exportar());
 
     private async Task Importar(InputFileChangeEventArgs e)
     {
@@ -50,7 +50,7 @@
             using var lector = new StreamReader(e.File.OpenReadStream(5_000_000));
             await Store.ImportarAsync(await lector.ReadToEndAsync());
             ok = true;
-            missatge = $"Importat: {Store.GetExamens().Count} exàmens i {Store.GetVerbs().Count} verbs.";
+            missatge = $"Importat: {Store.GetMateries().Count} matèries i {Store.GetActivitats().Count} activitats.";
         }
         catch (Exception ex)
         {

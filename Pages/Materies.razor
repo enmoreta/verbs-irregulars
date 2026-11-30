@@ -1,0 +1,98 @@
+@page "/materies"
+@inject JsonStore Store
+
+<PageTitle>Matèries</PageTitle>
+
+<h1>Matèries i activitats</h1>
+
+<Protegit>
+    <div class="d-flex gap-2 mb-3" style="max-width:600px">
+        <input class="form-control" @bind="nomNova" placeholder="Nom de la matèria nova" />
+        <button class="btn btn-primary text-nowrap" @onclick="AfegirMateria">Afegir matèria</button>
+    </div>
+
+    @if (missatge is not null)
+    {
+        <div class="alert alert-warning" style="max-width:800px">@missatge</div>
+    }
+
+    @foreach (var m in materies)
+    {
+        <div class="card mb-3" style="max-width:800px">
+            <div class="card-header d-flex align-items-center gap-2">
+                @if (editantMateria == m.Id)
+                {
+                    <input class="form-control form-control-sm" @bind="nomEditat" />
+                    <button class="btn btn-sm btn-primary" @onclick="() => DesarNom(m)">Desar</button>
+                    <button class="btn btn-sm btn-secondary" @onclick="() => editantMateria = null">Cancel·lar</button>
+                }
+                else
+                {
+                    <span class="fw-bold fs-5 flex-fill">@m.Nom</span>
+                    <button class="btn btn-sm btn-outline-secondary" @onclick="() => { editantMateria = m.Id; nomEditat = m.Nom; }">Canviar nom</button>
+                    <button class="btn btn-sm btn-outline-danger" @onclick="() => EsborrarMateria(m)">Esborrar</button>
+                }
+            </div>
+            <ul class="list-group list-group-flush">
+                @foreach (var a in Store.GetActivitats(m.Id))
+                {
+                    <li class="list-group-item d-flex align-items-center gap-2">
+                        <span class="flex-fill">
+                            @a.Nom
+                            <span class="text-muted small">(@string.Join(" · ", a.Columnes.Select(c => c.Nom)))</span>
+                        </span>
+                        <a class="btn btn-sm btn-outline-primary" href="activitat/@a.Id/fitxes">Fitxes</a>
+                        <a class="btn btn-sm btn-outline-primary" href="activitat/@a.Id/examens">Exàmens</a>
+                        <a class="btn btn-sm btn-outline-secondary" href="activitat-editar/@m.Id/@a.Id">Configurar</a>
+                        <button class="btn btn-sm btn-outline-danger" @onclick="() => EsborrarActivitat(a)">Esborrar</button>
+                    </li>
+                }
+                <li class="list-group-item">
+                    <a class="btn btn-sm btn-success" href="activitat-editar/@m.Id">+ Nova activitat</a>
+                </li>
+            </ul>
+        </div>
+    }
+</Protegit>
+
+@code {
+    private List<Materia> materies = [];
+    private string? nomNova;
+    private string? editantMateria;
+    private string? nomEditat;
+    private string? missatge;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Store.CarregarAsync();
+        materies = Store.GetMateries();
+    }
+
+    private async Task AfegirMateria()
+    {
+        missatge = null;
+        if (string.IsNullOrWhiteSpace(nomNova)) return;
+        await Store.GuardarMateriaAsync(new Materia { Nom = nomNova.Trim() });
+        nomNova = null;
+        materies = Store.GetMateries();
+    }
+
+    private async Task DesarNom(Materia m)
+    {
+        if (string.IsNullOrWhiteSpace(nomEditat)) return;
+        await Store.GuardarMateriaAsync(new Materia { Id = m.Id, Nom = nomEditat.Trim() });
+        editantMateria = null;
+        materies = Store.GetMateries();
+    }
+
+    private async Task EsborrarMateria(Materia m)
+    {
+        missatge = await Store.EsborrarMateriaAsync(m.Id) ? null : $"«{m.Nom}» encara té activitats; esborra-les primer.";
+        materies = Store.GetMateries();
+    }
+
+    private async Task EsborrarActivitat(Activitat a)
+    {
+        missatge = await Store.EsborrarActivitatAsync(a.Id) ? null : $"«{a.Nom}» encara té fitxes; esborra-les primer.";
+    }
+}

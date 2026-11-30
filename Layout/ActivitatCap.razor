@@ -1,0 +1,25 @@
+@inject JsonStore Store
+
+@if (Activitat is not null)
+{
+    <div class="no-print mb-3">
+        <div class="text-muted">@(Store.GetMateria(Activitat.MateriaId)?.Nom ?? "")</div>
+        <h1>@Activitat.Nom</h1>
+        <ul class="nav nav-tabs">
+            @foreach (var (ruta, text) in Pestanyes)
+            {
+                <li class="nav-item">
+                    <a class="nav-link @(ruta == Actiu ? "active" : "")" href="activitat/@Activitat.Id/@ruta">@text</a>
+                </li>
+            }
+        </ul>
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public Activitat? Activitat { get; set; }
+    [Parameter, EditorRequired] public string Actiu { get; set; } = "";
+
+    private static readonly (string, string)[] Pestanyes =
+        [("joc", "Jugar"), ("llistat", "Llistat"), ("fitxes", "🔒 Fitxes"), ("examens", "🔒 Exàmens")];
+}

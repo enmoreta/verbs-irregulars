@@ -12,7 +12,7 @@ else
     <div class="card" style="max-width:400px">
         <div class="card-body">
             <h5 class="card-title">🔒 Pantalla protegida</h5>
-            <p>Cal la contrasenya per modificar exàmens i verbs. Per jugar no cal.</p>
+            <p>Cal la contrasenya per modificar les dades. Per jugar no cal.</p>
             <form @onsubmit="Entrar">
                 <input type="password" class="form-control mb-2" @bind="contrasenya" placeholder="Contrasenya" autofocus />
                 @if (error)
@@ -20,7 +20,7 @@ else
                     <div class="text-danger small mb-2">Contrasenya incorrecta.</div>
                 }
                 <button type="submit" class="btn btn-primary">Entrar</button>
-                <a href="joc" class="btn btn-link">Anar a jugar</a>
+                <a href="" class="btn btn-link">Anar a jugar</a>
             </form>
         </div>
     </div>

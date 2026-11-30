@@ -1,53 +1,64 @@
-@page "/llistat"
+@page "/activitat/{Id}/llistat"
 @inject JsonStore Store
 @inject IJSRuntime JS
 
-<PageTitle>Llistat de verbs</PageTitle>
+<PageTitle>Llistat</PageTitle>
 
-<div class="no-print mb-3">
-    <h1>Llistat de verbs</h1>
-    <p>Cada examen surt en una pàgina. Per fer-ne un PDF, tria «Desa com a PDF» a la impressora.</p>
-    <button class="btn btn-primary" @onclick="Imprimir">🖨️ Imprimir / Desar PDF</button>
-</div>
+<ActivitatCap Activitat="activitat" Actiu="llistat" />
 
-@foreach (var e in examens)
+@if (activitat is not null)
 {
-    var llista = verbs.Where(v => v.Examen == e.Numero).OrderBy(v => v.Infinitive).ToList();
-    if (llista.Count == 0) continue;
+    <div class="no-print mb-3">
+        <p>Cada examen surt en una pàgina. Per fer-ne un PDF, tria «Desa com a PDF» a la impressora.</p>
+        <button class="btn btn-primary" @onclick="Imprimir">🖨️ Imprimir / Desar PDF</button>
+    </div>
 
-    <section class="examen-llistat">
-        <h2>@e.Descripcio</h2>
-        <table class="table table-bordered table-sm">
-            <thead class="table-light">
-                <tr><th>Infinitive</th><th>Past simple</th><th>Past participle</th><th>Traducció</th></tr>
-            </thead>
-            <tbody>
-                @foreach (var v in llista)
-                {
+    @foreach (var e in examens)
+    {
+        var llista = fitxes.Where(f => f.Examen == e.Numero).OrderBy(f => f.Valor(0)).ToList();
+        if (llista.Count == 0) continue;
+
+        <section class="examen-llistat">
+            <h2>@activitat.Nom · @e.Descripcio</h2>
+            <table class="table table-bordered table-sm">
+                <thead class="table-light">
                     <tr>
-                        <td>@Bonic(v.Infinitive)</td>
-                        <td>@Bonic(v.PastSimple)</td>
-                        <td>@Bonic(v.PastParticiple)</td>
-                        <td>@Bonic(v.Traduccio)</td>
+                        @foreach (var c in activitat.Columnes)
+                        {
+                            <th>@c.Nom</th>
+                        }
                     </tr>
-                }
-            </tbody>
-        </table>
-    </section>
+                </thead>
+                <tbody>
+                    @foreach (var f in llista)
+                    {
+                        <tr>
+                            @for (var i = 0; i < activitat.Columnes.Count; i++)
+                            {
+                                <td>@f.Valor(i).Replace("/", " / ")</td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </section>
+    }
 }
 
 @code {
-    private List<Examen> examens = [];
-    private List<Verb> verbs = [];
+    [Parameter] public string Id { get; set; } = "";
 
-    protected override async Task OnInitializedAsync()
+    private Activitat? activitat;
+    private List<Examen> examens = [];
+    private List<Fitxa> fitxes = [];
+
+    protected override async Task OnParametersSetAsync()
     {
         await Store.CarregarAsync();
-        examens = Store.GetExamens();
-        verbs = Store.GetVerbs();
+        activitat = Store.GetActivitat(Id);
+        examens = Store.GetExamens(Id);
+        fitxes = Store.GetFitxes(Id);
     }
-
-    private static string Bonic(string valor) => valor.Replace("/", " / ");
 
     private async Task Imprimir() => await JS.InvokeVoidAsync("print");
 }

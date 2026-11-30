@@ -5,92 +5,191 @@ using VerbsIrregulars.Models;
 
 namespace VerbsIrregulars.Services;
 
-// Guarda verbs i exàmens al localStorage del navegador; els de wwwroot/data s'hi afegeixen la primera vegada que es veuen.
+// Guarda les dades al localStorage del navegador; les de wwwroot/data manen i s'hi sincronitzen a cada arrencada.
 public class JsonStore(HttpClient http, IJSRuntime js)
 {
-    private const string ClauVerbs = "verbs";
-    private const string ClauExamens = "examens";
+    private const string ClauMateries = "materies";
+    private const string ClauActivitats = "activitats";
+    private const string ClauExamens = "examens-activitat";
+    private const string ClauFitxes = "fitxes";
     private const string ClauVistos = "inclosos-vistos";
 
-    private List<Verb> _verbs = [];
+    private List<Materia> _materies = [];
+    private List<Activitat> _activitats = [];
     private List<Examen> _examens = [];
+    private List<Fitxa> _fitxes = [];
     private Task? _carrega;
 
     public Task CarregarAsync() => _carrega ??= Carregar();
 
-    public List<Verb> GetVerbs() => _verbs.ToList();
+    // ---- Consultes ----
 
-    public List<Examen> GetExamens() => _examens.OrderBy(e => e.Numero).ToList();
+    public List<Materia> GetMateries() => _materies.OrderBy(m => m.Nom).ToList();
 
-    public async Task GuardarVerbAsync(Verb verb)
+    public List<Activitat> GetActivitats(string? materiaId = null) =>
+        _activitats.Where(a => materiaId is null || a.MateriaId == materiaId).OrderBy(a => a.Nom).ToList();
+
+    public Activitat? GetActivitat(string id) => _activitats.FirstOrDefault(a => a.Id == id);
+
+    public Materia? GetMateria(string id) => _materies.FirstOrDefault(m => m.Id == id);
+
+    public List<Examen> GetExamens(string activitatId) =>
+        _examens.Where(e => e.ActivitatId == activitatId).OrderBy(e => e.Numero).ToList();
+
+    public List<Fitxa> GetFitxes(string activitatId) => _fitxes.Where(f => f.ActivitatId == activitatId).ToList();
+
+    // ---- Matèries ----
+
+    public async Task GuardarMateriaAsync(Materia materia)
     {
-        var i = _verbs.FindIndex(v => v.Id == verb.Id);
-        if (i >= 0) _verbs[i] = verb; else _verbs.Add(verb);
-        await Desar(ClauVerbs, _verbs);
+        Substituir(_materies, materia, m => m.Id == materia.Id);
+        await Desar(ClauMateries, _materies);
     }
 
-    public async Task EsborrarVerbAsync(Guid id)
+    // Retorna false si encara té activitats.
+    public async Task<bool> EsborrarMateriaAsync(string id)
     {
-        _verbs.RemoveAll(v => v.Id == id);
-        await Desar(ClauVerbs, _verbs);
+        if (_activitats.Any(a => a.MateriaId == id)) return false;
+        _materies.RemoveAll(m => m.Id == id);
+        await Desar(ClauMateries, _materies);
+        return true;
     }
 
-    public async Task GuardarExamenAsync(Examen examen)
+    // ---- Activitats ----
+
+    // columnesEsborrades: posicions de les columnes tretes, per treure-les també de les fitxes.
+    public async Task GuardarActivitatAsync(Activitat activitat, IEnumerable<int>? columnesEsborrades = null)
     {
-        var i = _examens.FindIndex(e => e.Numero == examen.Numero);
-        if (i >= 0) _examens[i] = examen; else _examens.Add(examen);
-        await Desar(ClauExamens, _examens);
+        Substituir(_activitats, activitat, a => a.Id == activitat.Id);
+        await Desar(ClauActivitats, _activitats);
+
+        var esborrades = columnesEsborrades?.OrderDescending().ToList() ?? [];
+        if (esborrades.Count == 0) return;
+        foreach (var f in _fitxes.Where(f => f.ActivitatId == activitat.Id))
+            foreach (var i in esborrades.Where(i => i < f.Valors.Count))
+                f.Valors.RemoveAt(i);
+        await Desar(ClauFitxes, _fitxes);
     }
 
-    // Retorna false si l'examen encara té verbs.
-    public async Task<bool> EsborrarExamenAsync(int numero)
+    // Retorna false si encara té fitxes.
+    public async Task<bool> EsborrarActivitatAsync(string id)
     {
-        if (_verbs.Any(v => v.Examen == numero)) return false;
-        _examens.RemoveAll(e => e.Numero == numero);
+        if (_fitxes.Any(f => f.ActivitatId == id)) return false;
+        _activitats.RemoveAll(a => a.Id == id);
+        _examens.RemoveAll(e => e.ActivitatId == id);
+        await Desar(ClauActivitats, _activitats);
         await Desar(ClauExamens, _examens);
         return true;
     }
 
-    public string Exportar() =>
-        JsonSerializer.Serialize(new Copia { Examens = GetExamens(), Verbs = _verbs }, new JsonSerializerOptions { WriteIndented = true });
+    // ---- Exàmens ----
+
+    public async Task GuardarExamenAsync(Examen examen)
+    {
+        Substituir(_examens, examen, e => e.ActivitatId == examen.ActivitatId && e.Numero == examen.Numero);
+        await Desar(ClauExamens, _examens);
+    }
+
+    // Retorna false si l'examen encara té fitxes.
+    public async Task<bool> EsborrarExamenAsync(string activitatId, int numero)
+    {
+        if (_fitxes.Any(f => f.ActivitatId == activitatId && f.Examen == numero)) return false;
+        _examens.RemoveAll(e => e.ActivitatId == activitatId && e.Numero == numero);
+        await Desar(ClauExamens, _examens);
+        return true;
+    }
+
+    // ---- Fitxes ----
+
+    public async Task GuardarFitxaAsync(Fitxa fitxa)
+    {
+        Substituir(_fitxes, fitxa, f => f.Id == fitxa.Id);
+        await Desar(ClauFitxes, _fitxes);
+    }
+
+    public async Task EsborrarFitxaAsync(Guid id)
+    {
+        _fitxes.RemoveAll(f => f.Id == id);
+        await Desar(ClauFitxes, _fitxes);
+    }
+
+    // ---- Còpia ----
+
+    public string Exportar() => JsonSerializer.Serialize(
+        new Copia { Materies = _materies, Activitats = _activitats, Examens = _examens, Fitxes = _fitxes },
+        new JsonSerializerOptions { WriteIndented = true });
 
     // Substitueix totes les dades per les del fitxer.
     public async Task ImportarAsync(string json)
     {
         var copia = JsonSerializer.Deserialize<Copia>(json) ?? throw new InvalidDataException("Fitxer buit");
-        _examens = copia.Examens;
-        _verbs = copia.Verbs;
-        await Desar(ClauExamens, _examens);
-        await Desar(ClauVerbs, _verbs);
+        if (copia.Activitats.Count == 0) throw new InvalidDataException("El fitxer no té cap activitat");
+        (_materies, _activitats, _examens, _fitxes) = (copia.Materies, copia.Activitats, copia.Examens, copia.Fitxes);
+        await DesarTot();
     }
+
+    // ---- Càrrega ----
 
     private async Task Carregar()
     {
-        _verbs = await Llegir<Verb>(ClauVerbs);
+        _materies = await Llegir<Materia>(ClauMateries);
+        _activitats = await Llegir<Activitat>(ClauActivitats);
         _examens = await Llegir<Examen>(ClauExamens);
+        _fitxes = await Llegir<Fitxa>(ClauFitxes);
         var vistos = (await Llegir<string>(ClauVistos)).ToHashSet();
 
-        var examensInclosos = await http.GetFromJsonAsync<List<Examen>>("data/examens.json") ?? [];
-        var verbsInclosos = await http.GetFromJsonAsync<List<Verb>>("data/verbs.json") ?? [];
+        await MigrarVersioVerbs(vistos);
 
-        // Els inclosos manen: s'afegeixen o s'actualitzen, excepte els que s'han esborrat aquí.
-        foreach (var e in examensInclosos)
-        {
-            var nou = vistos.Add($"E{e.Numero}");
-            var i = _examens.FindIndex(x => x.Numero == e.Numero);
-            if (i >= 0) _examens[i] = e; else if (nou) _examens.Add(e);
-        }
-        foreach (var v in verbsInclosos)
-        {
-            var nou = vistos.Add($"V{v.Id}");
-            var i = _verbs.FindIndex(x => x.Id == v.Id);
-            if (i >= 0) _verbs[i] = v; else if (nou) _verbs.Add(v);
-        }
+        Sincronitzar(_materies, await Inclosos<Materia>("materies"), m => $"M{m.Id}", vistos);
+        Sincronitzar(_activitats, await Inclosos<Activitat>("activitats"), a => $"A{a.Id}", vistos);
+        Sincronitzar(_examens, await Inclosos<Examen>("examens"), e => $"E{e.ActivitatId}:{e.Numero}", vistos);
+        Sincronitzar(_fitxes, await Inclosos<Fitxa>("fitxes"), f => $"F{f.Id}", vistos);
 
-        await Desar(ClauExamens, _examens);
-        await Desar(ClauVerbs, _verbs);
+        await DesarTot();
         await Desar(ClauVistos, vistos.ToList());
     }
+
+    // Els inclosos s'afegeixen o s'actualitzen, excepte els que s'han esborrat aquí.
+    private static void Sincronitzar<T>(List<T> locals, List<T> inclosos, Func<T, string> clau, HashSet<string> vistos)
+    {
+        foreach (var item in inclosos)
+        {
+            var k = clau(item);
+            var nou = vistos.Add(k);
+            var i = locals.FindIndex(x => clau(x) == k);
+            if (i >= 0) locals[i] = item; else if (nou) locals.Add(item);
+        }
+    }
+
+    // Versió anterior: només verbs irregulars, a les claus "verbs" i "examens".
+    private async Task MigrarVersioVerbs(HashSet<string> vistos)
+    {
+        var verbs = await Llegir<VerbAntic>("verbs");
+        var examens = await Llegir<ExamenAntic>("examens");
+        if (verbs.Count == 0 && examens.Count == 0) return;
+
+        const string act = "verbs-irregulars";
+        foreach (var e in examens.Where(e => !_examens.Any(x => x.ActivitatId == act && x.Numero == e.Numero)))
+            _examens.Add(new Examen { ActivitatId = act, Numero = e.Numero, Descripcio = e.Descripcio });
+        foreach (var v in verbs.Where(v => !_fitxes.Any(f => f.Id == v.Id)))
+            _fitxes.Add(new Fitxa
+            {
+                Id = v.Id, ActivitatId = act, Examen = v.Examen,
+                Valors = [v.Infinitive, v.PastSimple, v.PastParticiple, v.Traduccio]
+            });
+
+        foreach (var k in vistos.ToList())
+        {
+            if (k.StartsWith('V')) { vistos.Remove(k); vistos.Add("F" + k[1..]); }
+            else if (k.StartsWith('E') && !k.Contains(':')) { vistos.Remove(k); vistos.Add($"E{act}:{k[1..]}"); }
+        }
+
+        await js.InvokeVoidAsync("localStorage.removeItem", "verbs");
+        await js.InvokeVoidAsync("localStorage.removeItem", "examens");
+    }
+
+    private async Task<List<T>> Inclosos<T>(string nom) =>
+        await http.GetFromJsonAsync<List<T>>($"data/{nom}.json") ?? [];
 
     private async Task<List<T>> Llegir<T>(string clau)
     {
@@ -98,12 +197,44 @@ public class JsonStore(HttpClient http, IJSRuntime js)
         return string.IsNullOrWhiteSpace(json) ? [] : JsonSerializer.Deserialize<List<T>>(json) ?? [];
     }
 
+    private async Task DesarTot()
+    {
+        await Desar(ClauMateries, _materies);
+        await Desar(ClauActivitats, _activitats);
+        await Desar(ClauExamens, _examens);
+        await Desar(ClauFitxes, _fitxes);
+    }
+
     private async Task Desar<T>(string clau, List<T> dades) =>
         await js.InvokeVoidAsync("localStorage.setItem", clau, JsonSerializer.Serialize(dades));
 
+    private static void Substituir<T>(List<T> llista, T item, Predicate<T> mateix)
+    {
+        var i = llista.FindIndex(mateix);
+        if (i >= 0) llista[i] = item; else llista.Add(item);
+    }
+
     private class Copia
     {
+        public List<Materia> Materies { get; set; } = [];
+        public List<Activitat> Activitats { get; set; } = [];
         public List<Examen> Examens { get; set; } = [];
-        public List<Verb> Verbs { get; set; } = [];
+        public List<Fitxa> Fitxes { get; set; } = [];
+    }
+
+    private class VerbAntic
+    {
+        public Guid Id { get; set; }
+        public string Infinitive { get; set; } = "";
+        public string PastSimple { get; set; } = "";
+        public string PastParticiple { get; set; } = "";
+        public string Traduccio { get; set; } = "";
+        public int Examen { get; set; }
+    }
+
+    private class ExamenAntic
+    {
+        public int Numero { get; set; }
+        public string Descripcio { get; set; } = "";
     }
 }

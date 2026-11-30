@@ -1,0 +1,184 @@
+@page "/activitat/{Id}/fitxes"
+@inject JsonStore Store
+@inject Bloqueig Bloqueig
+
+<PageTitle>Fitxes</PageTitle>
+
+<ActivitatCap Activitat="activitat" Actiu="fitxes" />
+
+<Protegit>
+@if (activitat is null)
+{
+    <p>No existeix aquesta activitat.</p>
+}
+else if (examens.Count == 0)
+{
+    <div class="alert alert-info">Primer has de crear algun <a href="activitat/@Id/examens">examen</a>.</div>
+}
+else
+{
+    <div class="card mb-4" style="max-width:1000px">
+        <div class="card-body">
+            <h5 class="card-title">@(editant ? "Modificar" : "Nova fitxa")</h5>
+            <div class="row g-2">
+                @for (var i = 0; i < activitat.Columnes.Count; i++)
+                {
+                    var camp = i;
+                    <div class="col-md">
+                        <label class="form-label">@activitat.Columnes[camp].Nom</label>
+                        <input class="form-control" @bind="valors[camp]" @ref="camps[camp]" />
+                    </div>
+                }
+                <div class="col-md-2">
+                    <label class="form-label">Examen</label>
+                    <select class="form-select" @bind="examenActual">
+                        @foreach (var e in examens)
+                        {
+                            <option value="@e.Numero">@e.Numero</option>
+                        }
+                    </select>
+                </div>
+            </div>
+            <div class="form-text">Si té dues formes, separa-les amb "/" (ex: was/were): al joc caldrà escriure-les totes dues. Si no en té, posa "-".</div>
+            @if (error is not null)
+            {
+                <div class="alert alert-warning mt-2 mb-0">@error</div>
+            }
+            <div class="mt-3">
+                <button class="btn btn-primary" @onclick="Guardar">Validar</button>
+                @if (editant)
+                {
+                    <button class="btn btn-secondary ms-2" @onclick="Nou">Cancel·lar</button>
+                }
+            </div>
+        </div>
+    </div>
+
+    <div class="d-flex align-items-center gap-2 mb-2">
+        <label>Filtrar per examen:</label>
+        <select class="form-select w-auto" @bind="filtre">
+            <option value="0">Tots</option>
+            @foreach (var e in examens)
+            {
+                <option value="@e.Numero">@e.Numero</option>
+            }
+        </select>
+        <span class="text-muted">@Filtrades.Count() fitxes</span>
+    </div>
+
+    <table class="table table-sm table-striped" style="max-width:1000px">
+        <thead>
+            <tr>
+                @foreach (var c in activitat.Columnes)
+                {
+                    <th>@c.Nom</th>
+                }
+                <th>Examen</th><th></th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var f in Filtrades)
+            {
+                <tr>
+                    @for (var i = 0; i < activitat.Columnes.Count; i++)
+                    {
+                        <td>@f.Valor(i)</td>
+                    }
+                    <td>@f.Examen</td>
+                    <td class="text-end text-nowrap">
+                        <button class="btn btn-sm btn-outline-secondary" @onclick="() => Editar(f)">Editar</button>
+                        <button class="btn btn-sm btn-outline-danger" @onclick="() => Esborrar(f)">Esborrar</button>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+</Protegit>
+
+@code {
+    [Parameter] public string Id { get; set; } = "";
+
+    private Activitat? activitat;
+    private List<Fitxa> fitxes = [];
+    private List<Examen> examens = [];
+    private Guid idActual;
+    private string[] valors = [];
+    private int examenActual;
+    private bool editant;
+    private int filtre;
+    private string? error;
+    private ElementReference[] camps = [];
+    private bool posarFocus;
+
+    private IEnumerable<Fitxa> Filtrades => fitxes
+        .Where(f => filtre == 0 || f.Examen == filtre)
+        .OrderBy(f => f.Examen).ThenBy(f => f.Valor(0));
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await Store.CarregarAsync();
+        activitat = Store.GetActivitat(Id);
+        examens = Store.GetExamens(Id);
+        fitxes = Store.GetFitxes(Id);
+        camps = new ElementReference[activitat?.Columnes.Count ?? 0];
+        examenActual = examens.LastOrDefault()?.Numero ?? 0;
+        Nou();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (posarFocus && camps.Length > 0 && examens.Count > 0 && Bloqueig.Desbloquejat)
+        {
+            posarFocus = false;
+            await camps[0].FocusAsync();
+        }
+    }
+
+    // Manté l'examen triat per entrar-ne moltes seguides.
+    private void Nou()
+    {
+        idActual = Guid.NewGuid();
+        valors = new string[activitat?.Columnes.Count ?? 0];
+        editant = false;
+        error = null;
+        posarFocus = true;
+    }
+
+    private void Editar(Fitxa f)
+    {
+        idActual = f.Id;
+        valors = Enumerable.Range(0, valors.Length).Select(f.Valor).ToArray();
+        examenActual = f.Examen;
+        editant = true;
+        error = null;
+        posarFocus = true;
+    }
+
+    private async Task Guardar()
+    {
+        var nets = valors.Select(v => v?.Trim() ?? "").ToList();
+        if (nets.Any(v => v == ""))
+        {
+            error = "Cal omplir tots els camps (posa \"-\" si no en té).";
+            return;
+        }
+        if (fitxes.Any(f => f.Id != idActual && f.Examen == examenActual
+                            && string.Equals(f.Valor(0), nets[0], StringComparison.OrdinalIgnoreCase)))
+        {
+            error = $"\"{nets[0]}\" ja existeix a l'examen {examenActual}.";
+            return;
+        }
+
+        await Store.GuardarFitxaAsync(new Fitxa { Id = idActual, ActivitatId = Id, Examen = examenActual, Valors = nets });
+        fitxes = Store.GetFitxes(Id);
+        Nou();
+    }
+
+    private async Task Esborrar(Fitxa f)
+    {
+        await Store.EsborrarFitxaAsync(f.Id);
+        fitxes = Store.GetFitxes(Id);
+        if (idActual == f.Id) Nou();
+    }
+}
