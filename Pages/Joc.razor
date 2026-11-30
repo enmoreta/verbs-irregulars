@@ -176,7 +176,9 @@ else
     private void Seguent()
     {
         actual = pendents!.Count > 0 ? pendents.Dequeue() : null;
-        mostrat = Random.Shared.Next(3); // una de les tres formes angleses
+        // Una de les tres formes angleses, mai una que no existeixi ("-").
+        var possibles = actual is null ? [0] : new[] { 0, 1, 2 }.Where(i => !SenseForma(Valor(actual, i))).ToArray();
+        mostrat = possibles[Random.Shared.Next(possibles.Length)];
         respostes = new string[4];
         correctes = new bool[4];
         validat = false;
@@ -209,21 +211,31 @@ else
         _ => v.Traduccio
     };
 
-    // Accepta qualsevol de les alternatives separades per "/" o ",", sense majúscules ni accents.
+    private static readonly string[] Connectors = ["o", "or", "i", "and", "y"];
+
+    // Sense forma ("-"): val en blanc o amb guions. Amb opcions "a/b": cal escriure-les totes, en qualsevol ordre i separador.
     private static bool EsCorrecte(string? resposta, string correcte)
     {
-        var r = Normalitzar(resposta);
-        if (r == "") return false;
-        var alternatives = correcte.Split(['/', ','], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        return alternatives.Any(a => Normalitzar(a) == r) || Normalitzar(correcte) == r;
+        var r = Paraules(resposta);
+        if (SenseForma(correcte)) return r.Count == 0;
+
+        var opcions = correcte.Split(['/', ','], StringSplitOptions.RemoveEmptyEntries).Select(Paraules).ToList();
+        if (opcions.Count > 1) r.RemoveAll(Connectors.Contains);
+
+        return r.Count == opcions.Sum(o => o.Count)
+               && opcions.All(o => Enumerable.Range(0, r.Count - o.Count + 1).Any(i => r.Skip(i).Take(o.Count).SequenceEqual(o)));
     }
 
-    private static string Normalitzar(string? text)
+    private static bool SenseForma(string valor) => Paraules(valor).Count == 0;
+
+    // Minúscules, sense accents i trossejat per qualsevol caràcter que no sigui lletra o número.
+    private static List<string> Paraules(string? text)
     {
-        if (string.IsNullOrWhiteSpace(text)) return "";
+        if (string.IsNullOrWhiteSpace(text)) return [];
         var sb = new StringBuilder();
-        foreach (var c in text.Trim().ToLowerInvariant().Normalize(NormalizationForm.FormD))
-            if (CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark) sb.Append(c);
-        return string.Join(' ', sb.ToString().Split(' ', StringSplitOptions.RemoveEmptyEntries));
+        foreach (var c in text.ToLowerInvariant().Normalize(NormalizationForm.FormD))
+            if (CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark)
+                sb.Append(char.IsLetterOrDigit(c) ? c : ' ');
+        return sb.ToString().Split(' ', StringSplitOptions.RemoveEmptyEntries).ToList();
     }
 }

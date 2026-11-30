@@ -73,11 +73,19 @@ public class JsonStore(HttpClient http, IJSRuntime js)
         var examensInclosos = await http.GetFromJsonAsync<List<Examen>>("data/examens.json") ?? [];
         var verbsInclosos = await http.GetFromJsonAsync<List<Verb>>("data/verbs.json") ?? [];
 
-        // Només s'afegeix el que no s'havia vist mai: així el que s'esborra o modifica aquí no torna.
-        foreach (var e in examensInclosos.Where(e => vistos.Add($"E{e.Numero}")))
-            if (!_examens.Any(x => x.Numero == e.Numero)) _examens.Add(e);
-        foreach (var v in verbsInclosos.Where(v => vistos.Add($"V{v.Id}")))
-            if (!_verbs.Any(x => x.Id == v.Id)) _verbs.Add(v);
+        // Els inclosos manen: s'afegeixen o s'actualitzen, excepte els que s'han esborrat aquí.
+        foreach (var e in examensInclosos)
+        {
+            var nou = vistos.Add($"E{e.Numero}");
+            var i = _examens.FindIndex(x => x.Numero == e.Numero);
+            if (i >= 0) _examens[i] = e; else if (nou) _examens.Add(e);
+        }
+        foreach (var v in verbsInclosos)
+        {
+            var nou = vistos.Add($"V{v.Id}");
+            var i = _verbs.FindIndex(x => x.Id == v.Id);
+            if (i >= 0) _verbs[i] = v; else if (nou) _verbs.Add(v);
+        }
 
         await Desar(ClauExamens, _examens);
         await Desar(ClauVerbs, _verbs);
