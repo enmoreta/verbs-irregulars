@@ -1,0 +1,53 @@
+@page "/llistat"
+@inject JsonStore Store
+@inject IJSRuntime JS
+
+<PageTitle>Llistat de verbs</PageTitle>
+
+<div class="no-print mb-3">
+    <h1>Llistat de verbs</h1>
+    <p>Cada examen surt en una pàgina. Per fer-ne un PDF, tria «Desa com a PDF» a la impressora.</p>
+    <button class="btn btn-primary" @onclick="Imprimir">🖨️ Imprimir / Desar PDF</button>
+</div>
+
+@foreach (var e in examens)
+{
+    var llista = verbs.Where(v => v.Examen == e.Numero).OrderBy(v => v.Infinitive).ToList();
+    if (llista.Count == 0) continue;
+
+    <section class="examen-llistat">
+        <h2>@e.Descripcio</h2>
+        <table class="table table-bordered table-sm">
+            <thead class="table-light">
+                <tr><th>Infinitive</th><th>Past simple</th><th>Past participle</th><th>Traducció</th></tr>
+            </thead>
+            <tbody>
+                @foreach (var v in llista)
+                {
+                    <tr>
+                        <td>@Bonic(v.Infinitive)</td>
+                        <td>@Bonic(v.PastSimple)</td>
+                        <td>@Bonic(v.PastParticiple)</td>
+                        <td>@Bonic(v.Traduccio)</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </section>
+}
+
+@code {
+    private List<Examen> examens = [];
+    private List<Verb> verbs = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Store.CarregarAsync();
+        examens = Store.GetExamens();
+        verbs = Store.GetVerbs();
+    }
+
+    private static string Bonic(string valor) => valor.Replace("/", " / ");
+
+    private async Task Imprimir() => await JS.InvokeVoidAsync("print");
+}

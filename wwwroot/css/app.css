@@ -113,3 +113,34 @@ code {
 .form-floating > .form-control-plaintext:focus::placeholder, .form-floating > .form-control:focus::placeholder {
     text-align: start;
 }
+/* Llistat per imprimir: només les taules, un examen per pàgina */
+.examen-llistat {
+    margin-bottom: 2rem;
+}
+
+.examen-llistat table {
+    table-layout: fixed;
+}
+
+@media print {
+    .sidebar, .top-row, .no-print, #blazor-error-ui {
+        display: none !important;
+    }
+
+    .page, main, article.content {
+        display: block !important;
+        padding: 0 !important;
+    }
+
+    .examen-llistat {
+        break-after: page;
+    }
+
+    .examen-llistat:last-child {
+        break-after: auto;
+    }
+
+    .examen-llistat table {
+        font-size: 13pt;
+    }
+}
