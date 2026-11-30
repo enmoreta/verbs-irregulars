@@ -1,0 +1,40 @@
+@inject Bloqueig Bloqueig
+
+@if (Bloqueig.Desbloquejat)
+{
+    <div class="text-end mb-2">
+        <button class="btn btn-sm btn-outline-secondary" @onclick="Bloqueig.Bloquejar">🔒 Bloquejar</button>
+    </div>
+    @ChildContent
+}
+else
+{
+    <div class="card" style="max-width:400px">
+        <div class="card-body">
+            <h5 class="card-title">🔒 Pantalla protegida</h5>
+            <p>Cal la contrasenya per modificar exàmens i verbs. Per jugar no cal.</p>
+            <form @onsubmit="Entrar">
+                <input type="password" class="form-control mb-2" @bind="contrasenya" placeholder="Contrasenya" autofocus />
+                @if (error)
+                {
+                    <div class="text-danger small mb-2">Contrasenya incorrecta.</div>
+                }
+                <button type="submit" class="btn btn-primary">Entrar</button>
+                <a href="joc" class="btn btn-link">Anar a jugar</a>
+            </form>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    private string? contrasenya;
+    private bool error;
+
+    private void Entrar()
+    {
+        error = !Bloqueig.Desbloquejar(contrasenya);
+        contrasenya = null;
+    }
+}

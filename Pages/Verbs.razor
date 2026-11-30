@@ -1,9 +1,12 @@
 @page "/verbs"
 @inject JsonStore Store
+@inject Bloqueig Bloqueig
 
 <PageTitle>Verbs</PageTitle>
 
 <h1>Verbs irregulars</h1>
+
+<Protegit>
 
 @if (examens.Count == 0)
 {
@@ -90,6 +93,7 @@ else
         </tbody>
     </table>
 }
+</Protegit>
 
 @code {
     private List<Verb> verbs = [];
@@ -115,7 +119,7 @@ else
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (posarFocus && examens.Count > 0)
+        if (posarFocus && examens.Count > 0 && Bloqueig.Desbloquejat)
         {
             posarFocus = false;
             await primerCamp.FocusAsync();
