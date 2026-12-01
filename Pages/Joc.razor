@@ -94,6 +94,10 @@ else
                             {
                                 <div class="text-success small mt-1">Correcte: <b>@actual.Valor(camp)</b></div>
                             }
+                            else if (validat && columnes[camp].QualsevolOpcio && actual.Valor(camp).IndexOfAny(['/', ',']) >= 0)
+                            {
+                                <div class="text-muted small mt-1">Opcions: <b>@actual.Valor(camp).Replace("/", " / ")</b></div>
+                            }
                         }
                     </div>
                 }
