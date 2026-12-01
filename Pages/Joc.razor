@@ -208,7 +208,7 @@ else
     {
         if (actual is null || validat) return;
         for (var i = 0; i < columnes.Count; i++)
-            correctes[i] = i == mostrat || EsCorrecte(respostes[i], actual.Valor(i));
+            correctes[i] = i == mostrat || EsCorrecte(respostes[i], actual.Valor(i), columnes[i].QualsevolOpcio);
         validat = true;
         if (TotCorrecte) encerts++; else fallats.Add(actual);
         posarFocus = true;
@@ -224,14 +224,16 @@ else
 
     private static readonly string[] Connectors = ["o", "or", "i", "and", "y"];
 
-    // Sense forma ("-"): val en blanc o amb guions. Amb opcions "a/b": cal escriure-les totes, en qualsevol ordre i separador.
-    private static bool EsCorrecte(string? resposta, string correcte)
+    // Sense forma ("-"): val en blanc o amb guions. Amb opcions "a/b": cal escriure-les totes, en qualsevol ordre i separador,
+    // o només una si la columna és de qualsevol opció.
+    private static bool EsCorrecte(string? resposta, string correcte, bool qualsevolOpcio)
     {
         var r = Paraules(resposta);
         if (SenseForma(correcte)) return r.Count == 0;
 
         var opcions = correcte.Split(['/', ','], StringSplitOptions.RemoveEmptyEntries).Select(Paraules).ToList();
         if (opcions.Count > 1) r.RemoveAll(Connectors.Contains);
+        if (qualsevolOpcio && opcions.Any(o => o.SequenceEqual(r))) return true;
 
         return r.Count == opcions.Sum(o => o.Count)
                && opcions.All(o => Enumerable.Range(0, r.Count - o.Count + 1).Any(i => r.Skip(i).Take(o.Count).SequenceEqual(o)));

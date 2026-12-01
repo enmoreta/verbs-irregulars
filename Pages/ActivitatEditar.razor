@@ -28,15 +28,17 @@
         <h5>Columnes</h5>
         <p class="text-muted small mb-2">
             Al joc s'ensenya una de les columnes marcades com a «pista» i s'han d'omplir les altres.
+            Si un valor té opcions (ex: ser/estar), cal escriure-les totes, excepte a les columnes marcades amb «Val una opció».
         </p>
         <table class="table table-sm align-middle">
-            <thead><tr><th>Nom de la columna</th><th class="text-center">Pista</th><th></th></tr></thead>
+            <thead><tr><th>Nom de la columna</th><th class="text-center">Pista</th><th class="text-center">Val una opció</th><th></th></tr></thead>
             <tbody>
                 @foreach (var c in columnes)
                 {
                     <tr>
                         <td><input class="form-control form-control-sm" @bind="c.Nom" /></td>
                         <td class="text-center"><input type="checkbox" class="form-check-input" @bind="c.Pista" /></td>
+                        <td class="text-center"><input type="checkbox" class="form-check-input" @bind="c.QualsevolOpcio" /></td>
                         <td class="text-end">
                             <button class="btn btn-sm btn-outline-danger" @onclick="() => columnes.Remove(c)">Treure</button>
                         </td>
@@ -76,6 +78,7 @@
     {
         public string Nom { get; set; } = "";
         public bool Pista { get; set; } = true;
+        public bool QualsevolOpcio { get; set; }
         public int? Original { get; set; } // posició a les fitxes existents; null si és nova
     }
 
@@ -93,7 +96,7 @@
         }
         nom = act.Nom;
         materia = act.MateriaId;
-        columnes = act.Columnes.Select((c, i) => new FilaColumna { Nom = c.Nom, Pista = c.Pista, Original = i }).ToList();
+        columnes = act.Columnes.Select((c, i) => new FilaColumna { Nom = c.Nom, Pista = c.Pista, QualsevolOpcio = c.QualsevolOpcio, Original = i }).ToList();
         original = columnes.Count;
     }
 
@@ -113,7 +116,7 @@
             Id = Id ?? Guid.NewGuid().ToString("N"),
             MateriaId = materia,
             Nom = nom.Trim(),
-            Columnes = columnes.Select(c => new Columna { Nom = c.Nom.Trim(), Pista = c.Pista }).ToList()
+            Columnes = columnes.Select(c => new Columna { Nom = c.Nom.Trim(), Pista = c.Pista, QualsevolOpcio = c.QualsevolOpcio }).ToList()
         };
         await Store.GuardarActivitatAsync(activitat, esborrades);
         Nav.NavigateTo(Id is null ? $"activitat/{activitat.Id}/examens" : "materies");

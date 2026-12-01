@@ -19,6 +19,8 @@ public class Columna
     public string Nom { get; set; } = "";
     // Si es pot ensenyar com a pista al joc.
     public bool Pista { get; set; } = true;
+    // Amb opcions "a/b": true, n'hi ha prou amb una; false, cal escriure-les totes.
+    public bool QualsevolOpcio { get; set; }
 }
 
 public class Examen
