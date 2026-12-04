@@ -23,6 +23,10 @@
                         <div class="list-group-item d-flex align-items-center gap-2">
                             <span class="flex-fill">@a.Nom</span>
                             <a class="btn btn-sm btn-primary" href="activitat/@a.Id/joc">Jugar</a>
+                            @if (Classificacio.Configurada)
+                            {
+                                <a class="btn btn-sm btn-outline-warning" href="activitat/@a.Id/classificacio" title="Classificació">🏆</a>
+                            }
                             <a class="btn btn-sm btn-outline-secondary" href="activitat/@a.Id/llistat">Llistat</a>
                         </div>
                     }

@@ -1,3 +1,6 @@
+@page "/classificacio"
+@page "/classificacio/{Id}"
+@page "/classificacio/{Id}/{Examen:int}"
 @page "/activitat/{Id}/classificacio"
 @page "/activitat/{Id}/classificacio/{Examen:int}"
 @inject JsonStore Store
@@ -7,9 +10,16 @@
 
 <PageTitle>Classificació</PageTitle>
 
-<ActivitatCap Activitat="activitat" Actiu="classificacio" />
+@if (DinsActivitat)
+{
+    <ActivitatCap Activitat="activitat" Actiu="classificacio" />
+}
+else
+{
+    <h1>🏆 Classificació</h1>
+}
 
-@if (activitat is null)
+@if (!carregat)
 {
 }
 else if (!Classificacio.Configurada)
@@ -18,7 +28,28 @@ else if (!Classificacio.Configurada)
 }
 else
 {
-    <div class="d-flex align-items-center gap-2 mb-3">
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+        @if (!DinsActivitat)
+        {
+            <label>Activitat:</label>
+            <select class="form-select w-auto" value="@(activitat?.Id ?? "")" @onchange="CanviarActivitat">
+                @if (activitat is null)
+                {
+                    <option value="">Tria...</option>
+                }
+                @foreach (var m in Store.GetMateries())
+                {
+                    <optgroup label="@m.Nom">
+                        @foreach (var a in Store.GetActivitats(m.Id))
+                        {
+                            <option value="@a.Id">@a.Nom</option>
+                        }
+                    </optgroup>
+                }
+            </select>
+        }
+        @if (activitat is not null)
+        {
         <label>Examen:</label>
         <select class="form-select w-auto" value="@examen" @onchange="CanviarExamen">
             @foreach (var e in examens)
@@ -26,9 +57,13 @@ else
                 <option value="@e.Numero">@e.Numero - @e.Descripcio</option>
             }
         </select>
+        }
     </div>
 
-    @if (error is not null)
+    @if (activitat is null)
+    {
+    }
+    else if (error is not null)
     {
         <div class="alert alert-warning" style="max-width:600px">@error</div>
     }
@@ -62,7 +97,7 @@ else
 }
 
 @code {
-    [Parameter] public string Id { get; set; } = "";
+    [Parameter] public string? Id { get; set; }
     [Parameter] public int? Examen { get; set; }
 
     private Activitat? activitat;
@@ -70,6 +105,10 @@ else
     private int examen;
     private List<Fila>? files;
     private string? error;
+    private bool carregat;
+
+    // Des de la pestanya de l'activitat o des del menú general (amb selector d'activitat).
+    private bool DinsActivitat => Nav.ToBaseRelativePath(Nav.Uri).StartsWith("activitat/");
 
     private record Fila(Guid UsuariId, string Sobrenom, int Punts, int Maxim, int Partides);
 
@@ -77,8 +116,11 @@ else
     {
         await Store.CarregarAsync();
         await Usuari.CarregarAsync();
-        activitat = Store.GetActivitat(Id);
-        examens = Store.GetExamens(Id);
+        carregat = true;
+        // Sense activitat triada: si només n'hi ha una, aquella.
+        var tots = Store.GetActivitats();
+        activitat = Id is not null ? Store.GetActivitat(Id) : tots.Count == 1 ? tots[0] : null;
+        examens = activitat is null ? [] : Store.GetExamens(activitat.Id);
         examen = Examen ?? examens.LastOrDefault()?.Numero ?? 0;
         files = null;
         error = null;
@@ -87,7 +129,7 @@ else
         await Classificacio.EnviarPendentsAsync();
         try
         {
-            var puntuacions = await Classificacio.GetAsync(Id, examen);
+            var puntuacions = await Classificacio.GetAsync(activitat.Id, examen);
             files = puntuacions
                 .GroupBy(p => p.UsuariId)
                 .Select(g =>
@@ -107,7 +149,10 @@ else
         }
     }
 
-    private void CanviarExamen(ChangeEventArgs e) => Nav.NavigateTo($"activitat/{Id}/classificacio/{e.Value}");
+    private void CanviarExamen(ChangeEventArgs e) =>
+        Nav.NavigateTo(DinsActivitat ? $"activitat/{activitat!.Id}/classificacio/{e.Value}" : $"classificacio/{activitat!.Id}/{e.Value}");
+
+    private void CanviarActivitat(ChangeEventArgs e) => Nav.NavigateTo($"classificacio/{e.Value}");
 
     private static string Medalla(int i) => i switch { 0 => "🥇", 1 => "🥈", 2 => "🥉", _ => (i + 1).ToString() };
 }
