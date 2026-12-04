@@ -8,8 +8,10 @@ App Blazor WebAssembly (PWA, .NET 10) perquè una nena practiqui per als exàmen
 ## Dades
 
 - Model genèric: Matèria → Activitat (columnes configurables, cadascuna marcada com a «pista» o no) → Examen → Fitxa (un valor per columna). Codi a `Models/Models.cs` i `Services/JsonStore.cs`.
-- Les dades viuen al `localStorage` de cada navegador. Les de `wwwroot/data/*.json` manen: a cada arrencada s'hi afegeixen o actualitzen per Id, excepte les que s'han esborrat en aquell navegador (es controla amb la clau `inclosos-vistos`).
-- Els exàmens i verbs nous es posen a `wwwroot/data` amb Ids fixos, i després es fa commit i push. El que es crea des de l'app es queda només en aquell navegador.
+- Les dades viuen al `localStorage` de cada navegador. Les de `wwwroot/data/*.json` manen. Quan `data/versio.json` té una versió més alta que la que el navegador té guardada (`versio-dades`), les dades d'aquell navegador se substitueixen senceres. Si la versió no canvia, es mantenen les edicions locals.
+- Si un navegador encara no té `versio-dades` (aparells d'abans de la publicació), la primera arrencada barreja com abans (clau `inclosos-vistos`), per no perdre res.
+- L'administrador edita des de l'app i prem **Publicar** (`Pages/Publicar.razor`, `Services/Publicador.cs`). L'app fa un sol commit a `main` amb l'API de GitHub, amb tots els fitxers de `wwwroot/data` i una versió nova (data i hora UTC). El workflow ho desplega. El token (un fine-grained amb Contents read/write només per a aquest repositori) es guarda només al `localStorage` d'aquell navegador.
+- Si s'editen els JSON a mà, cal pujar també el número de `versio.json`; si no, els aparells no les agafen. Després d'una publicació des de l'app, cal fer `git pull` abans de fer cap commit local.
 - `JsonStore.MigrarVersioVerbs` converteix el format antic (claus `verbs`/`examens`). Cal mantenir-lo mentre hi pugui haver aparells sense actualitzar.
 
 ## Regles del joc (`Pages/Joc.razor`)

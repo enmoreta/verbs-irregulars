@@ -1,11 +1,13 @@
 using System.Net.Http.Json;
+using System.Text.Encodings.Web;
 using System.Text.Json;
 using Microsoft.JSInterop;
 using VerbsIrregulars.Models;
 
 namespace VerbsIrregulars.Services;
 
-// Guarda les dades al localStorage del navegador; les de wwwroot/data manen i s'hi sincronitzen a cada arrencada.
+// Guarda les dades al localStorage del navegador. Les de wwwroot/data manen: quan se'n publica una versió nova,
+// substitueixen les d'aquest navegador.
 public class JsonStore(HttpClient http, IJSRuntime js)
 {
     private const string ClauMateries = "materies";
@@ -13,12 +15,15 @@ public class JsonStore(HttpClient http, IJSRuntime js)
     private const string ClauExamens = "examens-activitat";
     private const string ClauFitxes = "fitxes";
     private const string ClauVistos = "inclosos-vistos";
+    private const string ClauVersio = "versio-dades";
+    private const string ClauPublicat = "dades-publicades";
 
     private List<Materia> _materies = [];
     private List<Activitat> _activitats = [];
     private List<Examen> _examens = [];
     private List<Fitxa> _fitxes = [];
     private Task? _carrega;
+    private string? _publicat; // les dades tal com són al repositori (o com s'hi acaben de publicar)
 
     public Task CarregarAsync() => _carrega ??= Carregar();
 
@@ -128,6 +133,52 @@ public class JsonStore(HttpClient http, IJSRuntime js)
         await DesarTot();
     }
 
+    // ---- Publicació (wwwroot/data) ----
+
+    public bool HiHaCanvisSensePublicar => _publicat is not null && Canonic(Actual()) != _publicat;
+
+    // Fitxers de wwwroot/data amb les dades d'aquest navegador i una versió nova.
+    public (long Versio, Dictionary<string, string> Fitxers) PrepararPublicacio()
+    {
+        var c = Actual();
+        var versio = long.Parse(DateTime.UtcNow.ToString("yyyyMMddHHmmss"));
+        return (versio, new Dictionary<string, string>
+        {
+            ["wwwroot/data/materies.json"] = Fitxer(c.Materies),
+            ["wwwroot/data/activitats.json"] = Fitxer(c.Activitats),
+            ["wwwroot/data/examens.json"] = Fitxer(c.Examens),
+            ["wwwroot/data/fitxes.json"] = Fitxer(c.Fitxes),
+            ["wwwroot/data/versio.json"] = JsonSerializer.Serialize(new VersioDades { Versio = versio }, OpcionsFitxer) + "\n"
+        });
+    }
+
+    // Quan es desplegui aquesta versió, aquest navegador ja la té i no cal substituir res.
+    public async Task MarcarPublicatAsync(long versio)
+    {
+        _publicat = Canonic(Actual());
+        await js.InvokeVoidAsync("localStorage.setItem", ClauVersio, versio.ToString());
+        await js.InvokeVoidAsync("localStorage.setItem", ClauPublicat, _publicat);
+    }
+
+    private static readonly JsonSerializerOptions OpcionsFitxer = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+
+    // Un element per línia, perquè els canvis es llegeixin bé al git.
+    private static string Fitxer<T>(List<T> llista) =>
+        "[\n" + string.Join(",\n", llista.Select(x => "  " + JsonSerializer.Serialize(x, OpcionsFitxer))) + "\n]\n";
+
+    private Copia Actual() => Ordenar(new Copia { Materies = _materies, Activitats = _activitats, Examens = _examens, Fitxes = _fitxes });
+
+    private static Copia Ordenar(Copia c) => new()
+    {
+        Materies = c.Materies.OrderBy(m => m.Id, StringComparer.Ordinal).ToList(),
+        Activitats = c.Activitats.OrderBy(a => a.Id, StringComparer.Ordinal).ToList(),
+        Examens = c.Examens.OrderBy(e => e.ActivitatId, StringComparer.Ordinal).ThenBy(e => e.Numero).ToList(),
+        Fitxes = c.Fitxes.OrderBy(f => f.ActivitatId, StringComparer.Ordinal).ThenBy(f => f.Examen)
+            .ThenBy(f => f.Valor(0), StringComparer.OrdinalIgnoreCase).ThenBy(f => f.Id).ToList()
+    };
+
+    private static string Canonic(Copia c) => JsonSerializer.Serialize(Ordenar(c));
+
     // ---- Càrrega ----
 
     private async Task Carregar()
@@ -140,16 +191,47 @@ public class JsonStore(HttpClient http, IJSRuntime js)
 
         await MigrarVersioVerbs(vistos);
 
-        Sincronitzar(_materies, await Inclosos<Materia>("materies"), m => $"M{m.Id}", vistos);
-        Sincronitzar(_activitats, await Inclosos<Activitat>("activitats"), a => $"A{a.Id}", vistos);
-        Sincronitzar(_examens, await Inclosos<Examen>("examens"), e => $"E{e.ActivitatId}:{e.Numero}", vistos);
-        Sincronitzar(_fitxes, await Inclosos<Fitxa>("fitxes"), f => $"F{f.Id}", vistos);
+        var inclosos = new Copia
+        {
+            Materies = await Inclosos<Materia>("materies"),
+            Activitats = await Inclosos<Activitat>("activitats"),
+            Examens = await Inclosos<Examen>("examens"),
+            Fitxes = await Inclosos<Fitxa>("fitxes")
+        };
+        var versioInclosa = (await http.GetFromJsonAsync<VersioDades>("data/versio.json"))?.Versio ?? 0;
+        var versioLocal = long.TryParse(await js.InvokeAsync<string?>("localStorage.getItem", ClauVersio), out var v) ? v : (long?)null;
+
+        if (versioLocal is null)
+        {
+            // Primera arrencada amb publicació: es barreja com abans per no perdre res del que hi hagi aquí.
+            Sincronitzar(_materies, inclosos.Materies, m => $"M{m.Id}", vistos);
+            Sincronitzar(_activitats, inclosos.Activitats, a => $"A{a.Id}", vistos);
+            Sincronitzar(_examens, inclosos.Examens, e => $"E{e.ActivitatId}:{e.Numero}", vistos);
+            Sincronitzar(_fitxes, inclosos.Fitxes, f => $"F{f.Id}", vistos);
+            await Desar(ClauVistos, vistos.ToList());
+        }
+        else if (versioInclosa > versioLocal)
+        {
+            // Hi ha una publicació nova: substitueix el que hi hagi aquí.
+            (_materies, _activitats, _examens, _fitxes) = (inclosos.Materies, inclosos.Activitats, inclosos.Examens, inclosos.Fitxes);
+        }
+
+        if (versioLocal is null || versioInclosa > versioLocal)
+        {
+            _publicat = Canonic(inclosos);
+            await js.InvokeVoidAsync("localStorage.setItem", ClauVersio, versioInclosa.ToString());
+            await js.InvokeVoidAsync("localStorage.setItem", ClauPublicat, _publicat);
+        }
+        else
+        {
+            // Si s'ha publicat des d'aquí i encara no està desplegat, el repositori ja té el que es va publicar.
+            _publicat = await js.InvokeAsync<string?>("localStorage.getItem", ClauPublicat) ?? Canonic(inclosos);
+        }
 
         await DesarTot();
-        await Desar(ClauVistos, vistos.ToList());
     }
 
-    // Els inclosos s'afegeixen o s'actualitzen, excepte els que s'han esborrat aquí.
+    // Primera arrencada: els inclosos s'afegeixen o s'actualitzen, excepte els que s'han esborrat aquí.
     private static void Sincronitzar<T>(List<T> locals, List<T> inclosos, Func<T, string> clau, HashSet<string> vistos)
     {
         foreach (var item in inclosos)
@@ -220,6 +302,11 @@ public class JsonStore(HttpClient http, IJSRuntime js)
         public List<Activitat> Activitats { get; set; } = [];
         public List<Examen> Examens { get; set; } = [];
         public List<Fitxa> Fitxes { get; set; } = [];
+    }
+
+    private class VersioDades
+    {
+        public long Versio { get; set; }
     }
 
     private class VerbAntic

@@ -1,8 +1,14 @@
 @inject Bloqueig Bloqueig
+@inject JsonStore Store
 
 @if (Bloqueig.Desbloquejat)
 {
-    <div class="text-end mb-2">
+    <div class="d-flex justify-content-end align-items-center gap-2 mb-2">
+        @if (AvisPublicar && Store.HiHaCanvisSensePublicar)
+        {
+            <span class="text-warning-emphasis small">Hi ha canvis sense publicar.</span>
+            <a class="btn btn-sm btn-warning" href="publicar">Publicar</a>
+        }
         <button class="btn btn-sm btn-outline-secondary" @onclick="Bloqueig.Bloquejar">🔒 Bloquejar</button>
     </div>
     @ChildContent
@@ -28,6 +34,7 @@ else
 
 @code {
     [Parameter] public RenderFragment? ChildContent { get; set; }
+    [Parameter] public bool AvisPublicar { get; set; } = true;
 
     private string? contrasenya;
     private bool error;

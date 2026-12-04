@@ -1,0 +1,110 @@
+@page "/publicar"
+@inject JsonStore Store
+@inject Publicador Publicador
+
+<PageTitle>Publicar</PageTitle>
+
+<h1>Publicar</h1>
+
+<Protegit AvisPublicar="false">
+<div style="max-width:650px">
+    <p>
+        Els canvis que fas a les matèries, activitats, exàmens i fitxes només es veuen en aquest navegador fins que els publiques.
+        En publicar-los es desen al repositori de GitHub. Uns 2 minuts després, els altres aparells els reben en obrir l'app
+        i hi substitueixen les dades que tinguessin.
+    </p>
+
+    <div class="card mb-3">
+        <div class="card-body">
+            @if (Store.HiHaCanvisSensePublicar)
+            {
+                <p class="text-warning-emphasis fw-bold">Hi ha canvis sense publicar.</p>
+            }
+            else
+            {
+                <p class="text-success">Tot està publicat.</p>
+            }
+            <button class="btn btn-primary" @onclick="FerPublicacio" disabled="@(publicant || !teToken || !Store.HiHaCanvisSensePublicar)">
+                @(publicant ? "Publicant..." : "Publicar")
+            </button>
+            @if (missatge is not null)
+            {
+                <div class="alert @(ok ? "alert-success" : "alert-danger") mt-3 mb-0">
+                    @missatge
+                    @if (ok)
+                    {
+                        <span> Pots seguir-ne el desplegament a <a href="https://github.com/@Publicador.Repositori/actions" target="_blank">GitHub Actions</a>.</span>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-body">
+            <h5 class="card-title">Token de GitHub</h5>
+            @if (teToken)
+            {
+                <p>Hi ha un token desat en aquest navegador.</p>
+                <button class="btn btn-outline-danger btn-sm" @onclick="Oblidar">Oblidar el token</button>
+            }
+            else
+            {
+                <p>Per publicar cal un token de GitHub. Només es desa en aquest navegador.</p>
+                <ol class="small">
+                    <li>Obre <a href="https://github.com/settings/personal-access-tokens/new" target="_blank">GitHub → Fine-grained token</a>.</li>
+                    <li>A «Repository access», tria «Only select repositories» i <b>@Publicador.Repositori</b>.</li>
+                    <li>A «Permissions», posa <b>Contents</b> a «Read and write».</li>
+                    <li>Genera'l, copia'l i enganxa'l aquí.</li>
+                </ol>
+                <div class="d-flex gap-2">
+                    <input type="password" class="form-control" @bind="token" placeholder="github_pat_..." autocomplete="off" />
+                    <button class="btn btn-primary" @onclick="DesarToken" disabled="@string.IsNullOrWhiteSpace(token)">Desar</button>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+</Protegit>
+
+@code {
+    private bool teToken, publicant, ok;
+    private string? token, missatge;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Store.CarregarAsync();
+        teToken = await Publicador.TeTokenAsync();
+    }
+
+    private async Task DesarToken()
+    {
+        await Publicador.DesarTokenAsync(token!);
+        token = null;
+        teToken = true;
+    }
+
+    private async Task Oblidar()
+    {
+        await Publicador.OblidarTokenAsync();
+        teToken = false;
+    }
+
+    private async Task FerPublicacio()
+    {
+        publicant = true;
+        missatge = null;
+        try
+        {
+            await Publicador.PublicarAsync();
+            ok = true;
+            missatge = "Publicat.";
+        }
+        catch (PublicacioException ex)
+        {
+            ok = false;
+            missatge = ex.Message;
+        }
+        publicant = false;
+    }
+}

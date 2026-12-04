@@ -9,5 +9,6 @@ builder.RootComponents.Add<HeadOutlet>("head::after");
 builder.Services.AddScoped(sp => new HttpClient { BaseAddress = new Uri(builder.HostEnvironment.BaseAddress) });
 builder.Services.AddScoped<VerbsIrregulars.Services.JsonStore>();
 builder.Services.AddScoped<VerbsIrregulars.Services.Bloqueig>();
+builder.Services.AddScoped<VerbsIrregulars.Services.Publicador>();
 
 await builder.Build().RunAsync();
