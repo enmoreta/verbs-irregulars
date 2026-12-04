@@ -1,0 +1,113 @@
+@page "/activitat/{Id}/classificacio"
+@page "/activitat/{Id}/classificacio/{Examen:int}"
+@inject JsonStore Store
+@inject Usuari Usuari
+@inject Classificacio Classificacio
+@inject NavigationManager Nav
+
+<PageTitle>Classificació</PageTitle>
+
+<ActivitatCap Activitat="activitat" Actiu="classificacio" />
+
+@if (activitat is null)
+{
+}
+else if (!Classificacio.Configurada)
+{
+    <p>La classificació encara no està activada.</p>
+}
+else
+{
+    <div class="d-flex align-items-center gap-2 mb-3">
+        <label>Examen:</label>
+        <select class="form-select w-auto" value="@examen" @onchange="CanviarExamen">
+            @foreach (var e in examens)
+            {
+                <option value="@e.Numero">@e.Numero - @e.Descripcio</option>
+            }
+        </select>
+    </div>
+
+    @if (error is not null)
+    {
+        <div class="alert alert-warning" style="max-width:600px">@error</div>
+    }
+    else if (files is null)
+    {
+        <p class="text-muted">Carregant...</p>
+    }
+    else if (files.Count == 0)
+    {
+        <p>Encara no hi ha cap puntuació d'aquest examen. Sigues el primer!</p>
+    }
+    else
+    {
+        <table class="table table-sm" style="max-width:600px">
+            <thead><tr><th>#</th><th>Sobrenom</th><th class="text-end">Millor puntuació</th><th class="text-end">Partides</th></tr></thead>
+            <tbody>
+                @for (var i = 0; i < files.Count; i++)
+                {
+                    var f = files[i];
+                    <tr class="@(f.UsuariId == Usuari.Id ? "table-primary fw-bold" : "")">
+                        <td>@Medalla(i)</td>
+                        <td>@f.Sobrenom</td>
+                        <td class="text-end">@f.Punts de @f.Maxim</td>
+                        <td class="text-end">@f.Partides</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+        <p class="small text-muted">Compta la millor partida sencera de cada jugador. Repetir els fallats no hi compta.</p>
+    }
+}
+
+@code {
+    [Parameter] public string Id { get; set; } = "";
+    [Parameter] public int? Examen { get; set; }
+
+    private Activitat? activitat;
+    private List<Examen> examens = [];
+    private int examen;
+    private List<Fila>? files;
+    private string? error;
+
+    private record Fila(Guid UsuariId, string Sobrenom, int Punts, int Maxim, int Partides);
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await Store.CarregarAsync();
+        await Usuari.CarregarAsync();
+        activitat = Store.GetActivitat(Id);
+        examens = Store.GetExamens(Id);
+        examen = Examen ?? examens.LastOrDefault()?.Numero ?? 0;
+        files = null;
+        error = null;
+        if (activitat is null || !Classificacio.Configurada) return;
+
+        await Classificacio.EnviarPendentsAsync();
+        try
+        {
+            var puntuacions = await Classificacio.GetAsync(Id, examen);
+            files = puntuacions
+                .GroupBy(p => p.UsuariId)
+                .Select(g =>
+                {
+                    var millor = g.OrderByDescending(p => (double)p.Punts / p.Maxim).ThenBy(p => p.Creat).First();
+                    var sobrenom = g.OrderByDescending(p => p.Creat).First().Sobrenom; // el més recent, per si l'ha canviat
+                    return (Fila: new Fila(g.Key, sobrenom, millor.Punts, millor.Maxim, g.Count()), millor.Creat);
+                })
+                .OrderByDescending(x => (double)x.Fila.Punts / x.Fila.Maxim)
+                .ThenBy(x => x.Creat) // empat: qui ho va aconseguir abans
+                .Select(x => x.Fila)
+                .ToList();
+        }
+        catch (HttpRequestException)
+        {
+            error = "No s'ha pogut carregar la classificació. Cal connexió a internet.";
+        }
+    }
+
+    private void CanviarExamen(ChangeEventArgs e) => Nav.NavigateTo($"activitat/{Id}/classificacio/{e.Value}");
+
+    private static string Medalla(int i) => i switch { 0 => "🥇", 1 => "🥈", 2 => "🥉", _ => (i + 1).ToString() };
+}

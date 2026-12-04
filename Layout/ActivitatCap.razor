@@ -6,7 +6,7 @@
         <div class="text-muted">@(Store.GetMateria(Activitat.MateriaId)?.Nom ?? "")</div>
         <h1>@Activitat.Nom</h1>
         <ul class="nav nav-tabs">
-            @foreach (var (ruta, text) in Pestanyes)
+            @foreach (var (ruta, text) in Pestanyes.Where(p => p.Item1 != "classificacio" || Classificacio.Configurada))
             {
                 <li class="nav-item">
                     <a class="nav-link @(ruta == Actiu ? "active" : "")" href="activitat/@Activitat.Id/@ruta">@text</a>
@@ -21,5 +21,5 @@
     [Parameter, EditorRequired] public string Actiu { get; set; } = "";
 
     private static readonly (string, string)[] Pestanyes =
-        [("joc", "Jugar"), ("llistat", "Llistat"), ("fitxes", "🔒 Fitxes"), ("examens", "🔒 Exàmens")];
+        [("joc", "Jugar"), ("classificacio", "🏆 Classificació"), ("llistat", "Llistat"), ("fitxes", "🔒 Fitxes"), ("examens", "🔒 Exàmens")];
 }

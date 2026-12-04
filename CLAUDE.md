@@ -19,7 +19,15 @@ App Blazor WebAssembly (PWA, .NET 10) perquè una nena practiqui per als exàmen
 - Valors amb opcions "a/b": cal escriure-les totes, en qualsevol ordre i amb qualsevol separador. A les columnes amb `QualsevolOpcio` (Traducció), n'hi ha prou amb una.
 - Valor "-": és correcte en blanc o amb guions, i aquest camp mai no surt com a pista.
 - No té en compte majúscules ni accents.
+- Puntuació: un punt per cada camp encertat (sense comptar el que surt com a pista). La nota també es calcula amb els punts.
 - El focus va al botó Següent amb un petit retard; si no, un sol Enter valida i passa a la fitxa següent alhora.
+
+## Classificació
+
+- Cada jugador té un Id (GUID) i un sobrenom al `localStorage` (clau `usuari`, `Services/Usuari.cs`). El joc demana el sobrenom si no n'hi ha, i es pot canviar sense perdre les puntuacions.
+- Les puntuacions es desen a Supabase (`Services/Classificacio.cs`, taula a `supabase/puntuacions.sql`) en acabar una partida sencera o en prémer Finalitzar. «Repetir els fallats» no hi compta. Si no hi ha connexió, queden a `puntuacions-pendents` i s'envien més tard.
+- La URL i la clau publishable/anon de Supabase van al codi: són públiques per disseny. Les regles de la taula només deixen llegir i afegir, i els límits (punts entre 0 i el màxim, sobrenom de fins a 20 caràcters) els comprova la base de dades. Sense URL ni clau, la classificació no surt.
+- La pestanya 🏆 Classificació mostra la millor partida de cada jugador per examen. Si hi ha empat, va primer qui la va fer abans.
 
 ## Manteniment
 

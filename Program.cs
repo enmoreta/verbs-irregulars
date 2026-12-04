@@ -10,5 +10,7 @@ builder.Services.AddScoped(sp => new HttpClient { BaseAddress = new Uri(builder.
 builder.Services.AddScoped<VerbsIrregulars.Services.JsonStore>();
 builder.Services.AddScoped<VerbsIrregulars.Services.Bloqueig>();
 builder.Services.AddScoped<VerbsIrregulars.Services.Publicador>();
+builder.Services.AddScoped<VerbsIrregulars.Services.Usuari>();
+builder.Services.AddScoped<VerbsIrregulars.Services.Classificacio>();
 
 await builder.Build().RunAsync();

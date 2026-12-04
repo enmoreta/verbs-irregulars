@@ -2,6 +2,8 @@
 @using System.Globalization
 @using System.Text
 @inject JsonStore Store
+@inject Usuari Usuari
+@inject Classificacio Classificacio
 
 <PageTitle>Jugar</PageTitle>
 
@@ -14,8 +16,31 @@ else if (activitat is null)
 {
     <p>No existeix aquesta activitat. <a href="">Tornar a l'inici</a></p>
 }
+else if (!Usuari.Identificat || canviantNom)
+{
+    <div class="card" style="max-width:500px">
+        <div class="card-body">
+            <h5 class="card-title">Com et dius?</h5>
+            <p>Tria un sobrenom per a la classificació. No posis el nom i cognoms: la classificació la pot veure tothom.</p>
+            <form @onsubmit="DesarSobrenom">
+                <input class="form-control mb-2" @bind="nouSobrenom" maxlength="@Classificacio.LlargadaSobrenom"
+                       placeholder="Sobrenom" autocomplete="off" autofocus />
+                @if (errorSobrenom is not null)
+                {
+                    <div class="text-danger small mb-2">@errorSobrenom</div>
+                }
+                <button type="submit" class="btn btn-primary" disabled="@comprovant">Endavant</button>
+                @if (Usuari.Identificat)
+                {
+                    <button type="button" class="btn btn-link" @onclick="() => canviantNom = false">Cancel·lar</button>
+                }
+            </form>
+        </div>
+    </div>
+}
 else if (pendents is null)
 {
+    <p>Jugues com a <b>@Usuari.Sobrenom</b> · <button class="btn btn-link p-0 align-baseline" @onclick="CanviarNom">canviar</button></p>
     <div class="d-flex align-items-end gap-2" style="max-width:500px">
         <div>
             <label class="form-label">Tria l'examen</label>
@@ -43,13 +68,22 @@ else if (actual is null || finalitzat)
                     <div class="fs-1 fw-bold text-danger">@fallats.Count</div>Errors
                 </div>
             </div>
+            <p class="fs-5 mb-1">Punts: <b>@punts</b> de @Maxim</p>
             <p class="mb-0">
                 Has contestat @contestats de @total
                 @if (contestats > 0)
                 {
-                    <span> · Nota: <b>@((encerts * 10.0 / contestats).ToString("0.#"))</b></span>
+                    <span> · Nota: <b>@((punts * 10.0 / ((columnes.Count - 1) * contestats)).ToString("0.#"))</b></span>
                 }
             </p>
+            @if (estatDesat is not null)
+            {
+                <p class="small text-muted mt-2 mb-0">@estatDesat</p>
+            }
+            @if (Classificacio.Configurada)
+            {
+                <a class="btn btn-outline-primary btn-sm mt-2" href="activitat/@Id/classificacio/@examen">🏆 Veure la classificació</a>
+            }
         </div>
     </div>
     @if (fallats.Count > 0)
@@ -71,7 +105,8 @@ else
     <p class="text-muted">
         Examen @examen · @(total - pendents.Count) de @total ·
         <span class="text-success fw-bold">Encerts: @encerts</span> ·
-        <span class="text-danger fw-bold">Errors: @fallats.Count</span>
+        <span class="text-danger fw-bold">Errors: @fallats.Count</span> ·
+        <span class="fw-bold">Punts: @punts</span>
     </p>
 
     <div class="card" style="max-width:1000px" @onkeydown="Tecla">
@@ -119,7 +154,7 @@ else
                 {
                     <button class="btn btn-success" @onclick="Seguent" @ref="botoSeguent">Següent</button>
                 }
-                <button class="btn btn-outline-dark ms-2" @onclick="() => finalitzat = true">Finalitzar</button>
+                <button class="btn btn-outline-dark ms-2" @onclick="Finalitzar">Finalitzar</button>
             </div>
         </div>
     </div>
@@ -145,16 +180,26 @@ else
     private bool finalitzat;
     private int encerts, total;
     private List<Fitxa> fallats = [];
+    private int punts;      // un per camp encertat
+    private bool repetint;  // repetir els fallats no compta per a la classificació
+    private bool desat;
+    private string? estatDesat;
+
+    private bool canviantNom, comprovant;
+    private string? nouSobrenom, errorSobrenom;
 
     private ElementReference[] camps = [];
     private ElementReference botoSeguent;
     private bool posarFocus;
 
     private bool TotCorrecte => correctes.All(c => c);
+    private int Maxim => (columnes.Count - 1) * total;
 
     protected override async Task OnParametersSetAsync()
     {
         await Store.CarregarAsync();
+        await Usuari.CarregarAsync();
+        _ = Classificacio.EnviarPendentsAsync();
         activitat = Store.GetActivitat(Id);
         columnes = activitat?.Columnes ?? [];
         examens = Store.GetExamens(Id);
@@ -177,16 +222,24 @@ else
     private void Començar()
     {
         fitxes = Store.GetFitxes(Id);
+        repetint = false;
         Iniciar(fitxes.Where(f => f.Examen == examen));
     }
 
-    private void RepetirFallats() => Iniciar(fallats.ToList());
+    private void RepetirFallats()
+    {
+        repetint = true;
+        Iniciar(fallats.ToList());
+    }
 
     private void Iniciar(IEnumerable<Fitxa> llista)
     {
         pendents = new Queue<Fitxa>(llista.OrderBy(_ => Random.Shared.Next()));
         total = pendents.Count;
         encerts = 0;
+        punts = 0;
+        desat = false;
+        estatDesat = null;
         fallats = [];
         finalitzat = false;
         Seguent();
@@ -195,6 +248,7 @@ else
     private void Seguent()
     {
         actual = pendents!.Count > 0 ? pendents.Dequeue() : null;
+        if (actual is null) _ = DesarPuntuacio();
         if (actual is not null)
         {
             // Pista: una columna marcada com a pista i amb valor; si no n'hi ha cap, la primera.
@@ -214,8 +268,54 @@ else
         for (var i = 0; i < columnes.Count; i++)
             correctes[i] = i == mostrat || EsCorrecte(respostes[i], actual.Valor(i), columnes[i].QualsevolOpcio);
         validat = true;
+        punts += Enumerable.Range(0, columnes.Count).Count(i => i != mostrat && correctes[i]);
         if (TotCorrecte) encerts++; else fallats.Add(actual);
         posarFocus = true;
+    }
+
+    private void Finalitzar()
+    {
+        finalitzat = true;
+        _ = DesarPuntuacio();
+    }
+
+    private async Task DesarPuntuacio()
+    {
+        if (desat || repetint || encerts + fallats.Count == 0 || !Classificacio.Configurada) return;
+        desat = true;
+        var enviat = await Classificacio.DesarAsync(new Puntuacio
+        {
+            UsuariId = Usuari.Id, Sobrenom = Usuari.Sobrenom!, ActivitatId = Id, Examen = examen, Punts = punts, Maxim = Maxim
+        });
+        estatDesat = enviat ? "Puntuació desada a la classificació." : "Sense connexió: la puntuació s'enviarà la propera vegada que juguis amb connexió.";
+        StateHasChanged();
+    }
+
+    private void CanviarNom()
+    {
+        nouSobrenom = Usuari.Sobrenom;
+        errorSobrenom = null;
+        canviantNom = true;
+    }
+
+    private async Task DesarSobrenom()
+    {
+        var nom = nouSobrenom?.Trim() ?? "";
+        errorSobrenom = null;
+        if (nom == "") { errorSobrenom = "Escriu un sobrenom."; return; }
+        if (Classificacio.Configurada)
+        {
+            comprovant = true;
+            try
+            {
+                if (await Classificacio.SobrenomOcupatAsync(nom, Usuari.Id)) errorSobrenom = "Aquest sobrenom ja el fa servir algú altre.";
+            }
+            catch (HttpRequestException) { } // sense connexió: ja el comprovarem un altre dia
+            comprovant = false;
+            if (errorSobrenom is not null) return;
+        }
+        await Usuari.DesarSobrenomAsync(nom);
+        canviantNom = false;
     }
 
     private void Tecla(KeyboardEventArgs e)
