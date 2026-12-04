@@ -38,5 +38,15 @@
   {"Id":"a2000000-0000-0000-0000-000000000007","ActivitatId":"verbs-irregulars","Examen":4,"Valors":["hang","hung","hung","penjar"]},
   {"Id":"a2000000-0000-0000-0000-000000000008","ActivitatId":"verbs-irregulars","Examen":4,"Valors":["have","had","had","tenir/haver"]},
   {"Id":"a2000000-0000-0000-0000-000000000009","ActivitatId":"verbs-irregulars","Examen":4,"Valors":["hear","heard","heard","sentir/escoltar"]},
-  {"Id":"a2000000-0000-0000-0000-000000000010","ActivitatId":"verbs-irregulars","Examen":4,"Valors":["hide","hid","hidden","amagar"]}
+  {"Id":"a2000000-0000-0000-0000-000000000010","ActivitatId":"verbs-irregulars","Examen":4,"Valors":["hide","hid","hidden","amagar"]},
+  {"Id":"a5000000-0000-0000-0000-000000000001","ActivitatId":"verbs-irregulars","Examen":5,"Valors":["hit","hit","hit","colpejar/pegar"]},
+  {"Id":"a5000000-0000-0000-0000-000000000002","ActivitatId":"verbs-irregulars","Examen":5,"Valors":["hold","held","held","aguantar/sostenir"]},
+  {"Id":"a5000000-0000-0000-0000-000000000003","ActivitatId":"verbs-irregulars","Examen":5,"Valors":["hurt","hurt","hurt","fer mal/ferir"]},
+  {"Id":"a5000000-0000-0000-0000-000000000004","ActivitatId":"verbs-irregulars","Examen":5,"Valors":["keep","kept","kept","guardar/mantenir"]},
+  {"Id":"a5000000-0000-0000-0000-000000000005","ActivitatId":"verbs-irregulars","Examen":5,"Valors":["know","knew","known","saber/conèixer"]},
+  {"Id":"a5000000-0000-0000-0000-000000000006","ActivitatId":"verbs-irregulars","Examen":5,"Valors":["lead","led","led","guiar/dirigir"]},
+  {"Id":"a5000000-0000-0000-0000-000000000007","ActivitatId":"verbs-irregulars","Examen":5,"Valors":["learn","learnt/learned","learnt/learned","aprendre"]},
+  {"Id":"a5000000-0000-0000-0000-000000000008","ActivitatId":"verbs-irregulars","Examen":5,"Valors":["leave","left","left","marxar/deixar"]},
+  {"Id":"a5000000-0000-0000-0000-000000000009","ActivitatId":"verbs-irregulars","Examen":5,"Valors":["lend","lent","lent","prestar/deixar"]},
+  {"Id":"a5000000-0000-0000-0000-000000000010","ActivitatId":"verbs-irregulars","Examen":5,"Valors":["let","let","let","permetre/deixar"]}
 ]
