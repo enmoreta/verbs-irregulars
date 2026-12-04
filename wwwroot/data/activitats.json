@@ -1,3 +1,3 @@
 [
-  {"Id": "verbs-irregulars", "MateriaId": "angles", "Nom": "Verbs irregulars", "Columnes": [{"Nom": "Infinitive", "Pista": true}, {"Nom": "Past simple", "Pista": true}, {"Nom": "Past participle", "Pista": true}, {"Nom": "Traducció", "Pista": false, "QualsevolOpcio": true}]}
+  {"Id":"verbs-irregulars","MateriaId":"angles","Nom":"Verbs irregulars","Columnes":[{"Nom":"Infinitive","Pista":true,"QualsevolOpcio":false},{"Nom":"Past simple","Pista":true,"QualsevolOpcio":false},{"Nom":"Past participle","Pista":true,"QualsevolOpcio":false},{"Nom":"Traducció","Pista":false,"QualsevolOpcio":true}]}
 ]
